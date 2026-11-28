@@ -2,6 +2,51 @@
 [![DOI](https://img.shields.io/badge/DOI.org/10.5281/zenodo.22700108-blue.svg?style=flat&logo=doi)](https://doi.org/10.5281/zenodo.22700108)
 ---
 
+
+> [!TIP]
+> ## MOSS Image (`moss_image`): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)
+>
+>Full hardware-level memory management and quantization support has been integrated into the **MOSS-Image** (`OpenMOSS-Team/MOSS-Image-Base`) training pipeline, enabling zero-OOM LoRA/LoKr training across GPUs from **8 GB to 24+ GB VRAM**.
+>
+> ### Key Improvements
+>* **Viking Engine Double-Buffered Offloading (`layer_offloading`):** Pins a configurable percentage of transformer and text encoder layers into CPU RAM and streams them asynchronously via dual CUDA buffers (`_BouncingLinearFn`) without requiring quantization.
+>* **Native E5M2 (`bf8`) Quantization (`quantize` / `quantize_te`):** Compresses all 42 `MossImageTransformer` blocks and the `Qwen3.5-9B` text encoder in ~3 seconds on CPU/GPU, cutting VRAM footprint nearly in half while boosting iteration speed on Ada Lovelace Tensor Cores.
+>* **Hybrid Mode Support:** Quantization and layer offloading can be used independently or stacked together for entry-level 6–8 GB GPUs.
+>
+>---
+>
+> ### Recommended YAML Presets (`model:` section)
+>
+>| Target Hardware | `quantize` | `qtype` | `layer_offloading` | `offload_percent` | Peak VRAM (1024×1024, Rank 64) |
+>| :--- | :---: | :---: | :---: | :---: | :---: |
+>| **24 GB+ (RTX 3090 / 4090) — Pure Quality** | `false` | — | `false` | `1` | ~15.0 GB (`bf16` Uncompressed) |
+>| **12–16 GB (RTX 3060 12G / 4060 Ti / 4080) — Fast** | `true` | `bf8` | `false` | `1` | ~10.5 GB (~2.32 s/it on 4090) |
+>| **8–12 GB — Pure `bf16` (No Quantization)** | `false` | — | `true` | `0.75` | ~8.1 GB (~3.21 s/it on 4090) |
+>| **6–8 GB — Ultra-Low VRAM Combo** | `true` | `bf8` | `true` | `0.75` | ~5.0 GB |
+>
+> ### 📄 Example Configuration Snippet
+>
+>```yaml
+>    model:
+>      name_or_path: OpenMOSS-Team/MOSS-Image-Base
+>      arch: moss_image
+>      quantize: true
+>      qtype: bf8
+>      quantize_te: true
+>      qtype_te: bf8
+>      low_vram: false
+>      layer_offloading: false
+>      layer_offloading_text_encoder_percent: 0.75
+>      layer_offloading_transformer_percent: 0.75
+>      model_kwargs:
+>        match_target_res: false
+>
+>
+>```
+>Tip: Set quantize: false and layer_offloading: true (0.75) if you want 100% uncompressed bf16 precision on 8-12 GB GPUs. Set quantize: true and layer_offloading: false for maximum training throughput on 12+ GB GPUs.
+>
+
+
 > [!IMPORTANT]
 > **Fix for LoRA keys for MOSS-Image (ComfyUI)**
 >
