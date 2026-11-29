@@ -84,6 +84,7 @@
 > > | **12 GB GPUs - BF8 + Maximum Viking Offload (90%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.90`) | **~10.5-11.5 GB** | **~0.2 GB (Zero Swap)** | ~9-11 s/it |
 > >
 > > *Why is Viking Offload 4× faster than no offload on 24 GB cards? Without layer offloading, the 17B MoE transformer + 4 text encoders hit the 24 GB VRAM ceiling and spill 2 GB into slow Windows WDDM Shared GPU Memory. Viking Engine streams layers asynchronously through pinned CPU RAM, eliminating driver swap and unlocking full Tensor Core throughput on 12 GB – 24 GB consumer GPUs.*
+<img width="3840" height="2160" alt="Снимок экрана (2164)" src="https://github.com/user-attachments/assets/6acdec70-3ad8-43fd-9512-ec2d854e5393" />
 > > </details>
 
 
