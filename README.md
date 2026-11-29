@@ -3,8 +3,9 @@
 ---
 
 > [!NOTE] 
-> **Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)**
->
+<details>
+<summary><img src="https://flagcdn.com/w40/ru.png" width="22" alt="RU" /> <b> **Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)** </b></summary>
+
 > Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
 >
 > ### GPU Architecture Breakdown
@@ -18,6 +19,9 @@
 > ### Quick Setup Tip for 8–16 GB GPUs & 32 GB System RAM
 > * **8-12 GB VRAM:** Set `layer_offloading: true` (`0.75`) and `low_vram: false`.
 > * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
+
+</details>
+
 
 <details>
 <summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b> Сумісність із обладнанням: не лише для RTX 4090!(Підтримка серій RTX 30, 40 та 50) </b></summary>
