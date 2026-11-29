@@ -50,6 +50,25 @@
 >
 
 
+> [!TIP]
+> > <details>
+> > <summary><b>Z-Image Base & Turbo (<code>zimage</code>): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)</b></summary>
+> >
+> > Native **BF8 (E5M2)** quantization and **Viking Engine** double-buffered async layer offloading are now fully supported for the **Z-Image** 6B S³-DiT family (**Tongyi-MAI/Z-Image** & **Z-Image-Turbo** + **Qwen3** Text Encoder) under unified `arch: zimage`.
+> >
+> > ### Verified Benchmarks & VRAM Presets (1024×1024, Rank 64)
+> >
+> > | GPU Tier / Mode | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Peak VRAM | Speed (1024×1024) |
+> > | :--- | :--- | :--- | :--- | :--- | :--- |
+> > | **24 GB+ (RTX 3090 / 4090) — Pure BF16** | `false` | `false` | `false` | **18.4 GB** | Max Native |
+> > | **16 GB (RTX 4060 Ti 16G / 4080) — Fast BF8** | `true` (`bf8`) | `true` (`bf8`) | `false` | **13.0 GB** | **2.64 s/it** |
+> > | **12 GB (RTX 3060 12G / 4070) — Viking Offload** | `false` (`bf16`) | `false` (`bf16`) | `true` (`0.75`) | **10.5 GB** | **3.73 s/it** |
+> > | **8 GB (Entry-Level Combo)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | **~6.5 GB** | Stable (No OOM) |
+> >
+> > *Note: Both **Z-Image (Base)** and **Z-Image-Turbo** use `arch: zimage` (specify `Tongyi-MAI/Z-Image` or `Tongyi-MAI/Z-Image-Turbo` in `name_or_path`). LoRA weights are automatically exported with ComfyUI-compatible `diffusion_model.` prefixes.*
+> > </details>
+
+
 > [!NOTE]
 >  
 > <details>

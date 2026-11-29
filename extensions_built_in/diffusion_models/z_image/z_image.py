@@ -170,22 +170,31 @@ class ZImageModel(BaseModel):
             transformer_path, subfolder=transformer_subfolder, torch_dtype=dtype
         )
 
-        # load assistant lora if specified
+        # load assistant lora if specified (used for Z-Image Turbo training)
         if self.model_config.assistant_lora_path is not None:
             self.load_training_adapter(transformer)
-            # set qtype to be float8 if it is qfloat8
+            # preserve bf8 if explicitly requested, otherwise normalize qfloat8 -> float8
             if self.model_config.qtype == "qfloat8":
                 self.model_config.qtype = "float8"
 
+        use_transformer_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
+
+        # 1. Native quantization (supports bf8 / float8 / int8 via quantize_model)
         if self.model_config.quantize:
-            self.print_and_status_update("Quantizing Transformer")
+            self.print_and_status_update(
+                f"Quantizing Transformer ({self.model_config.qtype})"
+            )
             quantize_model(self, transformer)
             flush()
 
-        if (
-            self.model_config.layer_offloading
-            and self.model_config.layer_offloading_transformer_percent > 0
-        ):
+        # 2. Viking Engine double-buffered async layer offloading
+        if use_transformer_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Transformer ({self.model_config.layer_offloading_transformer_percent * 100:.0f}% offload)"
+            )
             MemoryManager.attach(
                 transformer,
                 self.device_torch,
@@ -193,16 +202,28 @@ class ZImageModel(BaseModel):
                 ignore_modules=[
                     transformer.x_pad_token,
                     transformer.cap_pad_token,
-                ]
+                ],
             )
-
-        if self.model_config.low_vram:
+            # Keep pad tokens and non-layer embedders on GPU
+            transformer.x_pad_token.data = transformer.x_pad_token.data.to(
+                self.device_torch, dtype=dtype
+            )
+            transformer.cap_pad_token.data = transformer.cap_pad_token.data.to(
+                self.device_torch, dtype=dtype
+            )
+            
+            for mod_name in ["x_embedder", "cap_embedder", "t_embedder", "final_layer"]:
+                mod = getattr(transformer, mod_name, None)
+                if mod is not None and hasattr(mod, "to"):
+                    mod.to(self.device_torch, dtype=dtype)
+            
+        elif self.model_config.low_vram:
             self.print_and_status_update("Moving transformer to CPU")
             transformer.to("cpu")
 
         flush()
 
-        self.print_and_status_update("Text Encoder")
+        self.print_and_status_update("Loading Text Encoder (Qwen3)")
         tokenizer = AutoTokenizer.from_pretrained(
             base_model_path, subfolder="tokenizer", torch_dtype=dtype
         )
@@ -210,24 +231,39 @@ class ZImageModel(BaseModel):
             base_model_path, subfolder="text_encoder", torch_dtype=dtype
         )
 
-        if (
+        if self.model_config.quantize_te:
+            self.print_and_status_update(
+                f"Quantizing Text Encoder ({self.model_config.qtype_te})"
+            )
+            quantize(text_encoder, weights=get_qtype(self.model_config.qtype_te))
+            freeze(text_encoder)
+            flush()
+
+        use_te_offload = (
             self.model_config.layer_offloading
             and self.model_config.layer_offloading_text_encoder_percent > 0
-        ):
+        )
+
+        if use_te_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Text Encoder ({self.model_config.layer_offloading_text_encoder_percent * 100:.0f}% offload)"
+            )
             MemoryManager.attach(
                 text_encoder,
                 self.device_torch,
                 offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=[
+                    text_encoder.model.embed_tokens,
+                ],
             )
+            # Keep non-offloaded modules (embed_tokens, norm, rotary_emb) on GPU
+            text_encoder.model.embed_tokens.to(self.device_torch, dtype=dtype)
+            if hasattr(text_encoder.model, "norm"):
+                text_encoder.model.norm.to(self.device_torch, dtype=dtype)
+        else:
+            text_encoder.to(self.device_torch, dtype=dtype)
 
-        text_encoder.to(self.device_torch, dtype=dtype)
         flush()
-
-        if self.model_config.quantize_te:
-            self.print_and_status_update("Quantizing Text Encoder")
-            quantize(text_encoder, weights=get_qtype(self.model_config.qtype_te))
-            freeze(text_encoder)
-            flush()
 
         self.print_and_status_update("Loading VAE")
         vae = AutoencoderKL.from_pretrained(
@@ -248,7 +284,7 @@ class ZImageModel(BaseModel):
             transformer=None,
             **kwargs,
         )
-        # for quantization, it works best to do these after making the pipe
+        # for quantization and MemoryManager, assign after making the pipe
         pipe.text_encoder = text_encoder
         pipe.transformer = transformer
 
@@ -257,13 +293,14 @@ class ZImageModel(BaseModel):
         text_encoder = [pipe.text_encoder]
         tokenizer = [pipe.tokenizer]
 
-        # leave it on cpu for now
-        if not self.low_vram:
+        # Only move transformer to GPU if neither low_vram nor Viking layer_offloading is active
+        if not self.low_vram and not use_transformer_offload:
             pipe.transformer = pipe.transformer.to(self.device_torch)
 
         flush()
-        # just to make sure everything is on the right device and dtype
-        text_encoder[0].to(self.device_torch)
+        # Only move text_encoder to GPU if Viking TE offloading is not managing it
+        if not use_te_offload:
+            text_encoder[0].to(self.device_torch)
         text_encoder[0].requires_grad_(False)
         text_encoder[0].eval()
         flush()
@@ -300,8 +337,11 @@ class ZImageModel(BaseModel):
         generator: torch.Generator,
         extra: dict,
     ):
-        self.model.to(self.device_torch, dtype=self.torch_dtype)
-        self.model.to(self.device_torch)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            self.model.to(self.device_torch, dtype=self.torch_dtype)
 
         sc = self.get_bucket_divisibility()
         gen_config.width = int(gen_config.width // sc * sc)
@@ -329,7 +369,11 @@ class ZImageModel(BaseModel):
         text_embeddings: PromptEmbeds,
         **kwargs,
     ):
-        self.model.to(self.device_torch)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            self.model.to(self.device_torch)
 
         latent_model_input = latent_model_input.unsqueeze(2)
         latent_model_input_list = list(latent_model_input.unbind(dim=0))
@@ -350,8 +394,12 @@ class ZImageModel(BaseModel):
         return noise_pred
 
     def get_prompt_embeds(self, prompt: str) -> PromptEmbeds:
-        if self.pipeline.text_encoder.device != self.device_torch:
-            self.pipeline.text_encoder.to(self.device_torch)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        ):
+            if self.pipeline.text_encoder.device != self.device_torch:
+                self.pipeline.text_encoder.to(self.device_torch)
 
         prompt_embeds, _ = self.pipeline.encode_prompt(
             prompt,
