@@ -20,7 +20,7 @@
 > * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
 
 <details>
-<summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b>[UK] Сумісність із обладнанням: не лише для RTX 4090!Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
+<summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b>[UK] Сумісність із обладнанням: не лише для RTX 4090!Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50) (Натисніть, щоб розгорнути)</b></summary>
 
 > [!NOTE] 
 > Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
@@ -37,7 +37,6 @@
 > * **8–12 ГБ відеопам’яті (VRAM):** Встановіть `layer_offloading: true` (`0.75`) та `low_vram: false`.
 > * **32 ГБ оперативної пам’яті (RAM):** Встановіть параметр `layer_offloading_transformer_percent` у діапазоні від `0.50` до `0.75`. Також переконайтеся, що у Windows налаштовано файл підкачки (pagefile) обсягом **32–64 ГБ** на вашому NVMe SSD - це допоможе уникнути проблем, пов’язаних з обмеженням обсягу системної пам’яті.
 
-</b></summary>
 </details>
 
 
