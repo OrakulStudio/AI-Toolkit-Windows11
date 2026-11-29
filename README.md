@@ -3,7 +3,7 @@
 ---
 
 > [!NOTE] 
-> ## <img src="https://flagcdn.com/w40/us.png" width="22" alt="US" /> <b>[US] Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
+> ## <img src="https://flagcdn.com/w40/en.png" width="22" alt="EN" />  Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
 >
 > Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
 >
