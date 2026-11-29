@@ -4,7 +4,7 @@
 
 ## EN
 > [!NOTE] 
-> ## <img src="https://flagcdn.com/w40/us.png" width="24" alt="US">Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
+> ## <img src="https://flagpedia.net/data/flags/w580/us.gif" width="26" alt="EN"> [EN] Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
 >
 > Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
 >
@@ -22,7 +22,7 @@
 
 ## UK
 > [!NOTE] 
-> ## <img src="https://flagpedia.net/data/flags/w580/ua.gif https://flagpedia.net/data/flags/w580/ua.gif" width="26" />Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
+> ## <img src="https://flagpedia.net/data/flags/w580/ua.gif" width="26" alt="UK"> [UK] Сумісність із обладнанням: не лише для RTX 4090!Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
 >
 > Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
 >
@@ -41,7 +41,7 @@
 
 ## RU
 > [!NOTE] 
-> ## <img src="[https://flagpedia.net/data/flags/w580/ru.gif](https://flagpedia.net/data/flags/w580/ru.gif)" width="26" />Совместимость с оборудованием: не только для RTX 4090! (Поддержка серий RTX 30, 40 и 50)
+> ## <img src="https://flagpedia.net/data/flags/w580/ru.gif" width="26" alt="RU"> [RU] Совместимость с оборудованием: не только для RTX 4090!Совместимость с оборудованием: не только для RTX 4090! (Поддержка серий RTX 30, 40 и 50)
 >
 > Хотя тестирование и проверка работы **Viking Engine** в экстремальных режимах проводились на видеокарте **RTX 4090 (24 ГБ)**, любой пользователь с графическим процессором NVIDIA серии **RTX 30, 40 или 50** (с объемом видеопамяти от 8 ГБ до 24+ ГБ) может клонировать этот репозиторий и сразу же приступить к обучению моделей.
 >
