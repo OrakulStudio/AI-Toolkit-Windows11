@@ -75,12 +75,9 @@ class Flux2Model(BaseModel):
         self.is_flow_matching = True
         self.is_transformer = True
         self.target_lora_modules = ["Flux2"]
-        # control images will come in as a list for encoding some things if true
         self.has_multiple_control_images = True
-        # do not resize control images
         self.use_raw_control_images = True
 
-    # static method to get the noise scheduler
     @staticmethod
     def get_train_scheduler():
         return CustomFlowMatchEulerDiscreteScheduler(**scheduler_config)
@@ -93,6 +90,11 @@ class Flux2Model(BaseModel):
 
     def load_te(self):
         dtype = self.torch_dtype
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+
         self.print_and_status_update("Loading Mistral")
 
         text_encoder: Mistral3ForConditionalGeneration = (
@@ -101,25 +103,37 @@ class Flux2Model(BaseModel):
                 torch_dtype=dtype,
             )
         )
-        text_encoder.to(self.device_torch, dtype=dtype)
-
-        flush()
 
         if self.model_config.quantize_te:
-            self.print_and_status_update("Quantizing Mistral")
-            quantize(text_encoder, weights=get_qtype(self.model_config.qtype))
+            qtype_te = self.model_config.qtype_te or self.model_config.qtype
+            self.print_and_status_update(f"Quantizing Mistral ({qtype_te})")
+            quantize(text_encoder, weights=get_qtype(qtype_te))
             freeze(text_encoder)
             flush()
 
-        if (
-            self.model_config.layer_offloading
-            and self.model_config.layer_offloading_text_encoder_percent > 0
-        ):
+        if use_te_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Mistral ({self.model_config.layer_offloading_text_encoder_percent * 100:.0f}% offload)"
+            )
+            ignore_mods = []
+            if hasattr(text_encoder, "get_input_embeddings"):
+                emb = text_encoder.get_input_embeddings()
+                if emb is not None:
+                    ignore_mods.append(emb)
+
             MemoryManager.attach(
                 text_encoder,
                 self.device_torch,
                 offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=ignore_mods,
             )
+            for mod in text_encoder.modules():
+                if len(list(mod.children())) == 0 and not isinstance(mod, torch.nn.Linear):
+                    mod.to(self.device_torch)
+        else:
+            text_encoder.to(self.device_torch, dtype=dtype)
+
+        flush()
 
         tokenizer = AutoProcessor.from_pretrained(MISTRAL_PATH)
         return text_encoder, tokenizer
@@ -127,20 +141,26 @@ class Flux2Model(BaseModel):
     def load_model(self):
         dtype = self.torch_dtype
         self.print_and_status_update("Loading Flux2 model")
-        # will be updated if we detect a existing checkpoint in training folder
         model_path = self.model_config.name_or_path
         transformer_path = model_path
+
+        use_transformer_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
 
         self.print_and_status_update("Loading transformer")
         with torch.device("meta"):
             transformer = Flux2(self.get_flux2_params())
 
-        # use local path if provided
         if os.path.exists(os.path.join(transformer_path, self.flux2_te_filename)):
             transformer_path = os.path.join(transformer_path, self.flux2_te_filename)
 
         if not os.path.exists(transformer_path):
-            # assume it is from the hub
             transformer_path = huggingface_hub.hf_hub_download(
                 repo_id=model_path,
                 filename=self.flux2_te_filename,
@@ -149,7 +169,6 @@ class Flux2Model(BaseModel):
 
         transformer_state_dict = load_file(transformer_path, device="cpu")
 
-        # cast to dtype
         for key in transformer_state_dict:
             transformer_state_dict[key] = transformer_state_dict[key].to(dtype)
 
@@ -158,26 +177,40 @@ class Flux2Model(BaseModel):
         transformer.to(self.quantize_device, dtype=dtype)
 
         if self.model_config.quantize:
-            # patch the state dict method
             patch_dequantization_on_save(transformer)
-            self.print_and_status_update("Quantizing Transformer")
+            self.print_and_status_update(
+                f"Quantizing Transformer ({self.model_config.qtype})"
+            )
             quantize_model(self, transformer)
             flush()
-        else:
+        elif not use_transformer_offload:
             transformer.to(self.device_torch, dtype=dtype)
         flush()
 
-        if (
-            self.model_config.layer_offloading
-            and self.model_config.layer_offloading_transformer_percent > 0
-        ):
+        if use_transformer_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Flux2 Transformer ({self.model_config.layer_offloading_transformer_percent * 100:.0f}% offload)"
+            )
             MemoryManager.attach(
                 transformer,
                 self.device_torch,
                 offload_percent=self.model_config.layer_offloading_transformer_percent,
             )
-
-        if self.model_config.low_vram:
+            for mod_name in [
+                "img_in",
+                "txt_in",
+                "time_in",
+                "vector_in",
+                "guidance_in",
+                "final_layer",
+                "double_stream_modulation_img",
+                "double_stream_modulation_txt",
+                "single_stream_modulation",
+            ]:
+                mod = getattr(transformer, mod_name, None)
+                if mod is not None and hasattr(mod, "to"):
+                    mod.to(self.device_torch, dtype=dtype)
+        elif self.model_config.low_vram:
             self.print_and_status_update("Moving transformer to CPU")
             transformer.to("cpu")
 
@@ -194,7 +227,6 @@ class Flux2Model(BaseModel):
 
         if vae_path is None or not os.path.exists(vae_path):
             p = vae_path if vae_path is not None else model_path
-            # assume it is from the hub
             vae_path = huggingface_hub.hf_hub_download(
                 repo_id=p,
                 filename=FLUX2_VAE_FILENAME,
@@ -205,7 +237,6 @@ class Flux2Model(BaseModel):
 
         vae_state_dict = load_file(vae_path, device="cpu")
 
-        # cast to dtype
         for key in vae_state_dict:
             vae_state_dict[key] = vae_state_dict[key].to(dtype)
 
@@ -224,7 +255,6 @@ class Flux2Model(BaseModel):
             text_encoder_type=self.flux2_te_type,
             is_guidance_distilled=self.flux2_is_guidance_distilled,
         )
-        # for quantization, it works best to do these after making the pipe
         pipe.transformer = transformer
 
         self.print_and_status_update("Preparing Model")
@@ -233,17 +263,17 @@ class Flux2Model(BaseModel):
         tokenizer = [pipe.tokenizer]
 
         flush()
-        # just to make sure everything is on the right device and dtype
-        text_encoder[0].to(self.device_torch)
+        if not use_te_offload:
+            text_encoder[0].to(self.device_torch)
         text_encoder[0].requires_grad_(False)
         text_encoder[0].eval()
-        pipe.transformer = pipe.transformer.to(self.device_torch)
+        if not use_transformer_offload and not self.model_config.low_vram:
+            pipe.transformer = pipe.transformer.to(self.device_torch)
         flush()
 
-        # save it to the model class
         self.vae = vae
-        self.text_encoder = text_encoder  # list of text encoders
-        self.tokenizer = tokenizer  # list of tokenizers
+        self.text_encoder = text_encoder
+        self.tokenizer = tokenizer
         self.model = pipe.transformer
         self.pipeline = pipe
         self.print_and_status_update("Model Loaded")
@@ -328,11 +358,9 @@ class Flux2Model(BaseModel):
             txt, txt_ids = batched_prc_txt(text_embeddings.text_embeds)
             packed_latents, img_ids = batched_prc_img(latent_model_input)
 
-            # prepare image conditioning if any
             img_cond_seq: torch.Tensor | None = None
             img_cond_seq_ids: torch.Tensor | None = None
 
-            # handle control images
             batch_control_tensor_list = batch.control_tensor_list
             if batch_control_tensor_list is None and batch.control_tensor is not None:
                 batch_control_tensor_list = []
@@ -346,7 +374,6 @@ class Flux2Model(BaseModel):
 
                 control_image_max_res = 1024 * 1024
                 if self.model_config.model_kwargs.get("match_target_res", False):
-                    # use the current target size to set the control image res
                     control_image_res = (
                         height
                         * self.pipeline.vae_scale_factor
@@ -360,19 +387,14 @@ class Flux2Model(BaseModel):
                         "Control tensor list length does not match batch size"
                     )
                 for control_tensor_list in batch_control_tensor_list:
-                    # control tensor list is a list of tensors for this batch item
                     controls = []
-                    # pack control
                     for control_img in control_tensor_list:
-                        # control images are 0 - 1 scale, shape (1, ch, height, width)
                         control_img = control_img.to(
                             self.device_torch, dtype=self.torch_dtype
                         )
-                        # if it is only 3 dim, add batch dim
                         if len(control_img.shape) == 3:
                             control_img = control_img.unsqueeze(0)
 
-                        # resize to fit within max res while keeping aspect ratio
                         if self.model_config.model_kwargs.get(
                             "match_target_res", False
                         ):
@@ -387,7 +409,6 @@ class Flux2Model(BaseModel):
                                 control_img, size=(c_height, c_width), mode="bilinear"
                             )
 
-                        # scale to -1 to 1
                         control_img = control_img * 2 - 1
                         controls.append(control_img)
 
@@ -444,7 +465,11 @@ class Flux2Model(BaseModel):
         return noise_pred
 
     def get_prompt_embeds(self, prompt: str) -> PromptEmbeds:
-        if self.pipeline.text_encoder.device != self.device_torch:
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+        if not use_te_offload and self.pipeline.text_encoder.device != self.device_torch:
             self.pipeline.text_encoder.to(self.device_torch)
 
         prompt_embeds, prompt_embeds_mask = self.pipeline.encode_prompt(
@@ -462,7 +487,6 @@ class Flux2Model(BaseModel):
     def save_model(self, output_path, meta, save_dtype):
         if not output_path.endswith(".safetensors"):
             output_path = output_path + ".safetensors"
-        # only save the unet
         transformer: Flux2 = unwrap_model(self.model)
         state_dict = transformer.state_dict()
         save_dict = {}
@@ -505,10 +529,8 @@ class Flux2Model(BaseModel):
         if dtype is None:
             dtype = self.vae_torch_dtype
 
-        # Move to vae to device if on cpu
         if self.vae.device == torch.device("cpu"):
             self.vae.to(device)
-        # move to device and dtype
         image_list = [image.to(device, dtype=dtype) for image in image_list]
         images = torch.stack(image_list).to(device, dtype=dtype)
 
