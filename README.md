@@ -4,7 +4,7 @@
 
 ## EN
 > [!NOTE] 
-> ## [https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/us.svg](https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/us.svg)Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
+> ## <img src="https://flagcdn.com/w40/us.png" width="24" alt="US">Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
 >
 > Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
 >
@@ -22,7 +22,7 @@
 
 ## UK
 > [!NOTE] 
-> ## <img src="[https://flagpedia.net/data/flags/w580/ua.gif](https://flagpedia.net/data/flags/w580/ua.gif)" width="26" />Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
+> ## <img src="https://flagpedia.net/data/flags/w580/ua.gif https://flagpedia.net/data/flags/w580/ua.gif" width="26" />Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
 >
 > Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
 >
