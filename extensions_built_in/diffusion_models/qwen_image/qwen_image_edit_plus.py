@@ -97,7 +97,11 @@ class QwenImageEditPlusModel(QwenImageModel):
         generator: torch.Generator,
         extra: dict,
     ):
-        self.model.to(self.device_torch, dtype=self.torch_dtype)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            self.model.to(self.device_torch, dtype=self.torch_dtype)
         sc = self.get_bucket_divisibility()
         gen_config.width = int(gen_config.width // sc * sc)
         gen_config.height = int(gen_config.height // sc * sc)
@@ -162,8 +166,11 @@ class QwenImageEditPlusModel(QwenImageModel):
         return latents.detach()
 
     def get_prompt_embeds(self, prompt: str, control_images=None) -> PromptEmbeds:
-        # todo handle not caching text encoder
-        if self.pipeline.text_encoder.device != self.device_torch:
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+        if not use_te_offload and self.pipeline.text_encoder.device != self.device_torch:
             self.pipeline.text_encoder.to(self.device_torch)
             
         if control_images is None:

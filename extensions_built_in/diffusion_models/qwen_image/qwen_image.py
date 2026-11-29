@@ -73,7 +73,6 @@ class QwenImageModel(BaseModel):
         self.is_transformer = True
         self.target_lora_modules = ["QwenImageTransformer2DModel"]
 
-    # static method to get the noise scheduler
     @staticmethod
     def get_train_scheduler():
         return CustomFlowMatchEulerDiscreteScheduler(**scheduler_config)
@@ -88,14 +87,21 @@ class QwenImageModel(BaseModel):
         base_model_path = self.model_config.extras_name_or_path
         model_dtype = dtype
 
+        use_transformer_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+
         if base_model_path.endswith(".safetensors"):
-            # use the repo for extras
             base_model_path = "Qwen/Qwen-Image"
 
         self.print_and_status_update("Loading transformer")
 
         if model_path.endswith(".safetensors"):
-            # load the safetensors file
             transformer = QwenImageTransformer2DModel.from_single_file(
                 model_path,
                 config="Qwen/Qwen-Image",
@@ -103,16 +109,13 @@ class QwenImageModel(BaseModel):
                 torch_dtype=model_dtype,
             )
             transformer.to(model_dtype)
-
         else:
             transformer_path = model_path
             transformer_subfolder = "transformer"
             if os.path.exists(transformer_path):
                 transformer_subfolder = None
                 transformer_path = os.path.join(transformer_path, "transformer")
-                # check if the path is a full checkpoint.
                 te_folder_path = os.path.join(model_path, "text_encoder")
-                # if we have the te, this folder is a full checkpoint, use it as the base
                 if os.path.exists(te_folder_path):
                     base_model_path = model_path
 
@@ -121,18 +124,24 @@ class QwenImageModel(BaseModel):
             )
 
         if self.model_config.quantize:
-            self.print_and_status_update("Quantizing Transformer")
+            self.print_and_status_update(f"Quantizing Transformer ({self.model_config.qtype})")
             quantize_model(self, transformer)
             flush()
 
-        if self.model_config.layer_offloading and self.model_config.layer_offloading_transformer_percent > 0:
+        if use_transformer_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Transformer ({self.model_config.layer_offloading_transformer_percent * 100:.0f}% offload)"
+            )
             MemoryManager.attach(
                 transformer,
                 self.device_torch,
-                offload_percent=self.model_config.layer_offloading_transformer_percent
+                offload_percent=self.model_config.layer_offloading_transformer_percent,
             )
-
-        if self.model_config.low_vram:
+            for mod_name in ["img_in", "txt_in", "txt_norm", "time_text_embed", "norm_out", "proj_out"]:
+                mod = getattr(transformer, mod_name, None)
+                if mod is not None and hasattr(mod, "to"):
+                    mod.to(self.device_torch, dtype=dtype)
+        elif self.model_config.low_vram:
             self.print_and_status_update("Moving transformer to CPU")
             transformer.to("cpu")
 
@@ -151,21 +160,45 @@ class QwenImageModel(BaseModel):
         if not self._qwen_image_keep_visual:
             text_encoder.model.visual = None
 
-        if self.model_config.layer_offloading and self.model_config.layer_offloading_text_encoder_percent > 0:
-            MemoryManager.attach(
-                text_encoder,
-                self.device_torch,
-                offload_percent=self.model_config.layer_offloading_text_encoder_percent
-            )
-
-        text_encoder.to(self.device_torch, dtype=dtype)
-        flush()
-
         if self.model_config.quantize_te:
-            self.print_and_status_update("Quantizing Text Encoder")
+            self.print_and_status_update(f"Quantizing Text Encoder ({self.model_config.qtype_te})")
             quantize(text_encoder, weights=get_qtype(self.model_config.qtype_te))
             freeze(text_encoder)
             flush()
+
+        if use_te_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Qwen2.5-VL ({self.model_config.layer_offloading_text_encoder_percent * 100:.0f}% offload)"
+            )
+            ignore_mods = []
+            for path in [
+                ("model", "language_model", "embed_tokens"),
+                ("model", "embed_tokens"),
+                ("language_model", "embed_tokens"),
+            ]:
+                obj = text_encoder
+                for attr in path:
+                    obj = getattr(obj, attr, None)
+                    if obj is None:
+                        break
+                if obj is not None:
+                    ignore_mods.append(obj)
+                    break
+
+            MemoryManager.attach(
+                text_encoder,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=ignore_mods,
+            )
+            for m in ignore_mods:
+                m.to(self.device_torch, dtype=dtype)
+            if self._qwen_image_keep_visual and hasattr(text_encoder, "visual") and text_encoder.visual is not None:
+                text_encoder.visual.to(self.device_torch, dtype=dtype)
+        else:
+            text_encoder.to(self.device_torch, dtype=dtype)
+
+        flush()
 
         self.print_and_status_update("Loading VAE")
         vae = AutoencoderKLQwenImage.from_pretrained(
@@ -197,7 +230,6 @@ class QwenImageModel(BaseModel):
             transformer=None,
             **kwargs,
         )
-        # for quantization, it works best to do these after making the pipe
         pipe.text_encoder = text_encoder
         pipe.transformer = transformer
 
@@ -206,21 +238,20 @@ class QwenImageModel(BaseModel):
         text_encoder = [pipe.text_encoder]
         tokenizer = [pipe.tokenizer]
 
-        # leave it on cpu for now
-        if not self.low_vram:
+        if not self.low_vram and not use_transformer_offload:
             pipe.transformer = pipe.transformer.to(self.device_torch)
 
         flush()
-        # just to make sure everything is on the right device and dtype
-        text_encoder[0].to(self.device_torch)
+        if not use_te_offload:
+            text_encoder[0].to(self.device_torch)
         text_encoder[0].requires_grad_(False)
         text_encoder[0].eval()
         flush()
 
         # save it to the model class
         self.vae = vae
-        self.text_encoder = text_encoder  # list of text encoders
-        self.tokenizer = tokenizer  # list of tokenizers
+        self.text_encoder = text_encoder
+        self.tokenizer = tokenizer
         self.model = pipe.transformer
         self.pipeline = pipe
         self.print_and_status_update("Model Loaded")
@@ -249,30 +280,23 @@ class QwenImageModel(BaseModel):
         generator: torch.Generator,
         extra: dict,
     ):
-        self.model.to(self.device_torch, dtype=self.torch_dtype)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            self.model.to(self.device_torch, dtype=self.torch_dtype)
         control_img = None
         if gen_config.ctrl_img is not None:
             raise NotImplementedError(
                 "Control image generation is not supported in Qwen Image model... yet"
             )
-            control_img = Image.open(gen_config.ctrl_img)
-            control_img = control_img.convert("RGB")
-            # resize to width and height
-            if control_img.size != (gen_config.width, gen_config.height):
-                control_img = control_img.resize(
-                    (gen_config.width, gen_config.height), Image.BILINEAR
-                )
-        self.model.to(self.device_torch)
 
-        # flush for low vram if we are doing that
         flush_between_steps = self.model_config.low_vram
 
-        # Fix a bug in diffusers/torch
         def callback_on_step_end(pipe, i, t, callback_kwargs):
             if flush_between_steps:
                 flush()
             latents = callback_kwargs["latents"]
-
             return {"latents": latents}
 
         sc = self.get_bucket_divisibility()
@@ -305,7 +329,11 @@ class QwenImageModel(BaseModel):
         text_embeddings: PromptEmbeds,
         **kwargs,
     ):
-        self.model.to(self.device_torch)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            self.model.to(self.device_torch)
         batch_size, num_channels_latents, height, width = latent_model_input.shape
 
         ps = self.transformer.config.patch_size
@@ -352,7 +380,11 @@ class QwenImageModel(BaseModel):
         return noise_pred
 
     def get_prompt_embeds(self, prompt: str) -> PromptEmbeds:
-        if self.pipeline.text_encoder.device != self.device_torch:
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+        if not use_te_offload and self.pipeline.text_encoder.device != self.device_torch:
             self.pipeline.text_encoder.to(self.device_torch)
 
         prompt_embeds, prompt_embeds_mask = self.pipeline.encode_prompt(
@@ -371,7 +403,6 @@ class QwenImageModel(BaseModel):
         return False
 
     def save_model(self, output_path, meta, save_dtype):
-        # only save the unet
         transformer: QwenImageTransformer2DModel = unwrap_model(self.model)
         transformer.save_pretrained(
             save_directory=os.path.join(output_path, "transformer"),
@@ -413,15 +444,12 @@ class QwenImageModel(BaseModel):
         if dtype is None:
             dtype = self.vae_torch_dtype
 
-        # Move to vae to device if on cpu
         if self.vae.device == torch.device("cpu"):
             self.vae.to(device)
         self.vae.eval()
         self.vae.requires_grad_(False)
-        # move to device and dtype
         image_list = [image.to(device, dtype=dtype) for image in image_list]
         images = torch.stack(image_list).to(device, dtype=dtype)
-        # it uses wan vae, so add dim for frame count
 
         images = images.unsqueeze(2)
         latents = self.vae.encode(images).latent_dist.sample()
@@ -438,6 +466,6 @@ class QwenImageModel(BaseModel):
         latents = (latents - latents_mean) * latents_std
         latents = latents.to(device, dtype=dtype)
 
-        latents = latents.squeeze(2)  # remove the frame count dimension
+        latents = latents.squeeze(2)
 
         return latents

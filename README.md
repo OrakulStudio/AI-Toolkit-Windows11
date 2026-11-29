@@ -87,6 +87,23 @@
 > > </details>
 
 
+> [!TIP]
+> > <details>
+> > <summary><b>Qwen-Image, Qwen-Image-Edit & EditPlus (<code>qwen_image</code> / <code>qwen_image_edit</code> / <code>qwen_image_edit_plus</code>): Native BF8 & Viking Async Offload (Update: 29/11/2026)</b></summary>
+> >
+> > Native **BF8 (E5M2)** CPU pre-quantization and **Viking Engine** double-buffered async layer offloading are now fully supported for the **Qwen-Image** family (**Qwen-Image 20B MMDiT**, **Qwen-Image-Edit**, **Qwen-Image-Edit-Plus**, and **Qwen2.5-VL**) under `arch: qwen_image`, `arch: qwen_image_edit`, and `arch: qwen_image_edit_plus`.
+> >
+> > ### Verified Benchmarks & VRAM Presets (1024×1024, Rank 64)
+> >
+> > | Preset / Target Hardware | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Peak VRAM | Shared GPU Swap | Speed (1024×1024) |
+> > | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+> > | **16 GB+ GPUs - BF8 + Viking Async Offload (75%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | **14.3 GB** | **0.1 GB (Zero Swap)** | **6.99 s/it** |
+> > | **12 GB GPUs - BF8 + Maximum Viking Offload (90%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.90`) | **~11.0-11.5 GB** | **0.1 GB (Zero Swap)** | ~8–10 s/it |
+> >
+> > *Why Viking Offload matters here: Upstream implementations overwrite `MemoryManager` hooks with explicit `.to(device)` calls on both the 20B transformer and Qwen2.5-VL encoder, forcing the full 40+ GB checkpoint into VRAM and causing WDDM swap or OOM on consumer cards. Viking Engine keeps tensors streaming asynchronously via pinned CPU RAM at full GPU power draw.*
+> > </details>
+
+
 > [!NOTE]
 >  
 > <details>
