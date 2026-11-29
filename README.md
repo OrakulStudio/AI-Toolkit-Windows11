@@ -3,67 +3,67 @@
 ---
 
 > [!NOTE]
- 
-<details>
-<summary><img src="https://flagcdn.com/w40/us.png" width="22" alt="US" /> <b> Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready) </b></summary>
-
-> Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
->
-> ### GPU Architecture Breakdown
-> * **RTX 40-Series & 50-Series (Ada Lovelace `sm_89` / Blackwell - RTX 4060, 4060 Ti 8/16GB, 4070, 4080, 4090, 5070–5090):**
->   * **100% Full Support.** Hardware FP8 (`E5M2` / `qtype: bf8`), native `bfloat16`, and double-buffered `Viking Engine` async offloading work at maximum efficiency.
-> * **RTX 30-Series (Ampere `sm_86` - RTX 3060 12GB, 3070, 3080, 3090):**
->   * **Full `bf16` + Viking Offload Support.** Ampere natively supports `bfloat16` Tensor Cores. Use `quantize: false` with `layer_offloading: true` (`0.75`) to train heavy models like FLUX.2 or MOSS-Image in pure uncompressed `bf16` even on a 12 GB RTX 3060. *(Note: 30-series lacks hardware FP8 cores, so `qtype: bf8` falls back to software dequantization).*
-> * **RTX 20-Series / GTX 10-Series (Turing / Pascal `sm_75` and older - RTX 2060–2080 Ti, GTX 1080 Ti):**
->   * **Not Supported.** Because the Viking Engine core enforces strict hardware `bfloat16` (`torch.bfloat16`) across all LoRA layers and training loops for zero-conversion speed, GPUs older than the RTX 30-series (which lack native `bf16` hardware support) are incompatible.
->
-> ### Quick Setup Tip for 8–16 GB GPUs & 32 GB System RAM
-> * **8-12 GB VRAM:** Set `layer_offloading: true` (`0.75`) and `low_vram: false`.
-> * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
-
-</details>
-
-
-<details>
-<summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b> Сумісність із обладнанням: не лише для RTX 4090!(Підтримка серій RTX 30, 40 та 50) </b></summary>
- 
-> Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
->
-> ### Огляд архітектур графічних процесорів (GPU)
-> * **Серії RTX 40 та 50 (Ada Lovelace `sm_89` / Blackwell - RTX 4060, 4060 Ti 8/16 ГБ, 4070, 4080, 4090, 5070–5090):**
->   * **Повна підтримка (100%).** Апаратна підтримка FP8 (`E5M2` / `qtype: bf8`), нативна підтримка `bfloat16`, а також асинхронне вивантаження даних (async offloading) у **Viking Engine** із використанням подвійної буферизації забезпечують максимальну ефективність.
-> * **Серія RTX 30 (Ampere `sm_86` - RTX 3060 12 ГБ, 3070, 3080, 3090):**
->   * **Повна підтримка `bf16` та технології Viking Offload.** Архітектура Ampere має нативну підтримку формату `bfloat16` на тензорних ядрах (Tensor Cores). Використовуйте `quantize: false` разом із `layer_offloading: true` (`0.75`) для навчання «важких» моделей, таких як FLUX.2 або MOSS-Image, у форматі `bf16` без стиснення - навіть на відеокарті RTX 3060 із 12 ГБ пам’яті. *(Примітка: серія RTX 30 не має апаратних ядер для роботи з FP8, тому при виборі `qtype: bf8` виконуватиметься програмна деквантизація).*
-> * **Серії RTX 20 / GTX 10 (архітектури Turing / Pascal `sm_75` і старіші - наприклад, RTX 2060–2080 Ti, GTX 1080 Ti):**
->   * **Не підтримуються.** Оскільки ядро ​​Viking Engine вимагає обов’язкової апаратної підтримки `bfloat16` (`torch.bfloat16`) для всіх шарів LoRA та циклів навчання (для забезпечення максимальної швидкості без необхідності перетворення даних), відеокарти старіших поколінь (до серії RTX 30), які не мають нативної апаратної підтримки `bf16`, є несумісними.
->
-> ### Поради щодо швидкого налаштування для відеокарт із 8–16 ГБ пам’яті та 32 ГБ оперативної пам’яті (RAM)
-> * **8–12 ГБ відеопам’яті (VRAM):** Встановіть `layer_offloading: true` (`0.75`) та `low_vram: false`.
-> * **32 ГБ оперативної пам’яті (RAM):** Встановіть параметр `layer_offloading_transformer_percent` у діапазоні від `0.50` до `0.75`. Також переконайтеся, що у Windows налаштовано файл підкачки (pagefile) обсягом **32–64 ГБ** на вашому NVMe SSD - це допоможе уникнути проблем, пов’язаних з обмеженням обсягу системної пам’яті.
-
-</details>
-
-
-<details>
-<summary><img src="https://flagcdn.com/w40/ru.png" width="22" alt="RU" /> <b> Совместимость с оборудованием: не только для RTX 4090!(Поддержка серий RTX 30, 40 и 50) </b></summary>
-
->
-> Хотя тестирование и проверка работы **Viking Engine** в экстремальных режимах проводились на видеокарте **RTX 4090 (24 ГБ)**, любой пользователь с графическим процессором NVIDIA серии **RTX 30, 40 или 50** (с объемом видеопамяти от 8 ГБ до 24+ ГБ) может клонировать этот репозиторий и сразу же приступить к обучению моделей.
->
-> ### Обзор архитектур GPU
-> * **Серии RTX 40 и 50 (архитектуры Ada Lovelace `sm_89` / Blackwell  модели RTX 4060, 4060 Ti 8/16 ГБ, 4070, 4080, 4090, 5070–5090):**
->   * **Полная поддержка.** Аппаратная реализация FP8 (`E5M2` / `qtype: bf8`), нативная поддержка `bfloat16` и технология асинхронной выгрузки данных (async offloading) в **Viking Engine** обеспечивают максимальную эффективность работы.
-> * **Серия RTX 30 (архитектура Ampere `sm_86` - модели RTX 3060 12 ГБ, 3070, 3080, 3090):**
->   * **Полная поддержка `bf16` и технологии Viking Offload.** Архитектура Ampere обладает нативной поддержкой формата `bfloat16` в тензорных ядрах (Tensor Cores). Используйте `quantize: false` вместе с `layer_offloading: true` (`0.75`) для обучения тяжелых моделей (например, FLUX.2 или MOSS-Image) в исходном формате `bf16` без сжатия - даже на видеокарте RTX 3060 с 12 ГБ видеопамяти. *(Примечание: в серии RTX 30 отсутствуют аппаратные ядра для работы с FP8, поэтому при выборе `qtype: bf8` будет задействована программная деквантование).*
-> * **Серии RTX 20 / GTX 10 (архитектуры Turing / Pascal, `sm_75` и более старые — например, RTX 2060-2080 Ti, GTX 1080 Ti):**
->   * **Не поддерживаются.** Поскольку ядро ​​Viking Engine требует обязательной аппаратной поддержки `bfloat16` (`torch.bfloat16`) для всех слоев LoRA и циклов обучения (чтобы избежать затрат времени на конвертацию данных), видеокарты старше серии RTX 30 (не имеющие нативной аппаратной поддержки `bf16`) несовместимы.
->
-> ### Рекомендации по быстрой настройке для GPU с 8–16 ГБ видеопамяти и 32 ГБ оперативной памяти
-> * **8–12 ГБ видеопамяти (VRAM):** установите `layer_offloading: true` (`0.75`) и `low_vram: false`.
-> * **32 ГБ оперативной памяти (RAM):** установите параметр `layer_offloading_transformer_percent` в диапазоне от `0.50` до `0.75`. Также убедитесь, что в Windows настроен файл подкачки (pagefile) объемом **32–64 ГБ** на SSD-накопителе (NVMe) — это позволит избежать проблем, связанных с нехваткой системной памяти.
-
-</details>
-
+>  
+> <details>
+> <summary><img src="https://flagcdn.com/w40/us.png" width="22" alt="US" /> <b> Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready) </b></summary>
+> 
+> > Although **Viking Engine** was benchmarked and pushed to extreme ranks on an **RTX 4090 (24 GB)**, **any user with an NVIDIA RTX 30-series, 40-series, or 50-series GPU (from 8 GB to 24+ GB VRAM)** can clone this repository and train models right out of the box.
+> >
+> > ### GPU Architecture Breakdown
+> > * **RTX 40-Series & 50-Series (Ada Lovelace `sm_89` / Blackwell - RTX 4060, 4060 Ti 8/16GB, 4070, 4080, 4090, 5070–5090):**
+> >   * **100% Full Support.** Hardware FP8 (`E5M2` / `qtype: bf8`), native `bfloat16`, and double-buffered `Viking Engine` async offloading work at maximum efficiency.
+> > * **RTX 30-Series (Ampere `sm_86` - RTX 3060 12GB, 3070, 3080, 3090):**
+> >   * **Full `bf16` + Viking Offload Support.** Ampere natively supports `bfloat16` Tensor Cores. Use `quantize: false` with `layer_offloading: true` (`0.75`) to train heavy models like FLUX.2 or MOSS-Image in pure uncompressed `bf16` even on a 12 GB RTX 3060. *(Note: 30-series lacks hardware FP8 cores, so `qtype: bf8` falls back to software dequantization).*
+> > * **RTX 20-Series / GTX 10-Series (Turing / Pascal `sm_75` and older - RTX 2060–2080 Ti, GTX 1080 Ti):**
+> >   * **Not Supported.** Because the Viking Engine core enforces strict hardware `bfloat16` (`torch.bfloat16`) across all LoRA layers and training loops for zero-conversion speed, GPUs older than the RTX 30-series (which lack native `bf16` hardware support) are incompatible.
+> >
+> > ### Quick Setup Tip for 8–16 GB GPUs & 32 GB System RAM
+> > * **8-12 GB VRAM:** Set `layer_offloading: true` (`0.75`) and `low_vram: false`.
+> > * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
+> 
+> </details>
+> 
+> 
+> <details>
+> <summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b> Сумісність із обладнанням: не лише для RTX 4090!(Підтримка серій RTX 30, 40 та 50) </b></summary>
+>  
+> > Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
+> >
+> > ### Огляд архітектур графічних процесорів (GPU)
+> > * **Серії RTX 40 та 50 (Ada Lovelace `sm_89` / Blackwell - RTX 4060, 4060 Ti 8/16 ГБ, 4070, 4080, 4090, 5070–5090):**
+> >   * **Повна підтримка (100%).** Апаратна підтримка FP8 (`E5M2` / `qtype: bf8`), нативна підтримка `bfloat16`, а також асинхронне вивантаження даних (async offloading) у **Viking Engine** із використанням подвійної буферизації забезпечують максимальну ефективність.
+> > * **Серія RTX 30 (Ampere `sm_86` - RTX 3060 12 ГБ, 3070, 3080, 3090):**
+> >   * **Повна підтримка `bf16` та технології Viking Offload.** Архітектура Ampere має нативну підтримку формату `bfloat16` на тензорних ядрах (Tensor Cores). Використовуйте `quantize: false` разом із `layer_offloading: true` (`0.75`) для навчання «важких» моделей, таких як FLUX.2 або MOSS-Image, у форматі `bf16` без стиснення - навіть на відеокарті RTX 3060 із 12 ГБ пам’яті. *(Примітка: серія RTX 30 не має апаратних ядер для роботи з FP8, тому при виборі `qtype: bf8` виконуватиметься програмна деквантизація).*
+> > * **Серії RTX 20 / GTX 10 (архітектури Turing / Pascal `sm_75` і старіші - наприклад, RTX 2060–2080 Ti, GTX 1080 Ti):**
+> >   * **Не підтримуються.** Оскільки ядро ​​Viking Engine вимагає обов’язкової апаратної підтримки `bfloat16` (`torch.bfloat16`) для всіх шарів LoRA та циклів навчання (для забезпечення максимальної швидкості без необхідності перетворення даних), відеокарти старіших поколінь (до серії RTX 30), які не мають нативної апаратної підтримки `bf16`, є несумісними.
+> >
+> > ### Поради щодо швидкого налаштування для відеокарт із 8–16 ГБ пам’яті та 32 ГБ оперативної пам’яті (RAM)
+> > * **8–12 ГБ відеопам’яті (VRAM):** Встановіть `layer_offloading: true` (`0.75`) та `low_vram: false`.
+> > * **32 ГБ оперативної пам’яті (RAM):** Встановіть параметр `layer_offloading_transformer_percent` у діапазоні від `0.50` до `0.75`. Також переконайтеся, що у Windows налаштовано файл підкачки (pagefile) обсягом **32–64 ГБ** на вашому NVMe SSD - це допоможе уникнути проблем, пов’язаних з обмеженням обсягу системної пам’яті.
+> 
+> </details>
+> 
+> 
+> <details>
+> <summary><img src="https://flagcdn.com/w40/ru.png" width="22" alt="RU" /> <b> Совместимость с оборудованием: не только для RTX 4090!(Поддержка серий RTX 30, 40 и 50) </b></summary>
+> 
+> >
+> > Хотя тестирование и проверка работы **Viking Engine** в экстремальных режимах проводились на видеокарте **RTX 4090 (24 ГБ)**, любой пользователь с графическим процессором NVIDIA серии **RTX 30, 40 или 50** (с объемом видеопамяти от 8 ГБ до 24+ ГБ) может клонировать этот репозиторий и сразу же приступить к обучению моделей.
+> >
+> > ### Обзор архитектур GPU
+> > * **Серии RTX 40 и 50 (архитектуры Ada Lovelace `sm_89` / Blackwell  модели RTX 4060, 4060 Ti 8/16 ГБ, 4070, 4080, 4090, 5070–5090):**
+> >   * **Полная поддержка.** Аппаратная реализация FP8 (`E5M2` / `qtype: bf8`), нативная поддержка `bfloat16` и технология асинхронной выгрузки данных (async offloading) в **Viking Engine** обеспечивают максимальную эффективность работы.
+> > * **Серия RTX 30 (архитектура Ampere `sm_86` - модели RTX 3060 12 ГБ, 3070, 3080, 3090):**
+> >   * **Полная поддержка `bf16` и технологии Viking Offload.** Архитектура Ampere обладает нативной поддержкой формата `bfloat16` в тензорных ядрах (Tensor Cores). Используйте `quantize: false` вместе с `layer_offloading: true` (`0.75`) для обучения тяжелых моделей (например, FLUX.2 или MOSS-Image) в исходном формате `bf16` без сжатия - даже на видеокарте RTX 3060 с 12 ГБ видеопамяти. *(Примечание: в серии RTX 30 отсутствуют аппаратные ядра для работы с FP8, поэтому при выборе `qtype: bf8` будет задействована программная деквантование).*
+> > * **Серии RTX 20 / GTX 10 (архитектуры Turing / Pascal, `sm_75` и более старые — например, RTX 2060-2080 Ti, GTX 1080 Ti):**
+> >   * **Не поддерживаются.** Поскольку ядро ​​Viking Engine требует обязательной аппаратной поддержки `bfloat16` (`torch.bfloat16`) для всех слоев LoRA и циклов обучения (чтобы избежать затрат времени на конвертацию данных), видеокарты старше серии RTX 30 (не имеющие нативной аппаратной поддержки `bf16`) несовместимы.
+> >
+> > ### Рекомендации по быстрой настройке для GPU с 8–16 ГБ видеопамяти и 32 ГБ оперативной памяти
+> > * **8–12 ГБ видеопамяти (VRAM):** установите `layer_offloading: true` (`0.75`) и `low_vram: false`.
+> > * **32 ГБ оперативной памяти (RAM):** установите параметр `layer_offloading_transformer_percent` в диапазоне от `0.50` до `0.75`. Также убедитесь, что в Windows настроен файл подкачки (pagefile) объемом **32–64 ГБ** на SSD-накопителе (NVMe) — это позволит избежать проблем, связанных с нехваткой системной памяти.
+> 
+> </details>
+> 
 
 > [!TIP]
 > ## MOSS Image (`moss_image`): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)
