@@ -2,7 +2,6 @@
 [![DOI](https://img.shields.io/badge/DOI.org/10.5281/zenodo.22700108-blue.svg?style=flat&logo=doi)](https://doi.org/10.5281/zenodo.22700108)
 ---
 
-## EN
 > [!NOTE] 
 > ## <img src="https://flagpedia.net/data/flags/w580/us.gif" width="26" alt="EN"> [EN] Hardware Compatibility: Not Just for RTX 4090!Hardware Compatibility: Not Just for RTX 4090! (RTX 30-Series, 40-Series & 50-Series Ready)
 >
@@ -20,10 +19,10 @@
 > * **8-12 GB VRAM:** Set `layer_offloading: true` (`0.75`) and `low_vram: false`.
 > * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
 
-## UK
+<details>
+<summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b>[UK] Сумісність із обладнанням: не лише для RTX 4090!Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
+
 > [!NOTE] 
-> ## <img src="https://flagpedia.net/data/flags/w580/ua.gif" width="26" alt="UK"> [UK] Сумісність із обладнанням: не лише для RTX 4090!Сумісність із обладнанням: не лише для RTX 4090! (Підтримка серій RTX 30, 40 та 50)
->
 > Хоча тестування **Viking Engine** та досягнення екстремальних показників продуктивності проводилися на відеокарті **RTX 4090 (24 ГБ)**, будь-який користувач із графічним процесором NVIDIA серії 30, 40 або 50 (з обсягом відеопам'яті від 8 ГБ до 24+ ГБ) може клонувати цей репозиторій і навчати моделі без додаткових налаштувань.
 >
 > ### Огляд архітектур графічних процесорів (GPU)
@@ -38,10 +37,13 @@
 > * **8–12 ГБ відеопам’яті (VRAM):** Встановіть `layer_offloading: true` (`0.75`) та `low_vram: false`.
 > * **32 ГБ оперативної пам’яті (RAM):** Встановіть параметр `layer_offloading_transformer_percent` у діапазоні від `0.50` до `0.75`. Також переконайтеся, що у Windows налаштовано файл підкачки (pagefile) обсягом **32–64 ГБ** на вашому NVMe SSD — це допоможе уникнути проблем, пов’язаних з обмеженням обсягу системної пам’яті.
 
+</details>
 
-## RU
+
+<details>
+<summary><img src="https://flagcdn.com/w40/ru.png" width="22" alt="RU" /> <b>[RU] Совместимость с оборудованием: не только для RTX 4090!Совместимость с оборудованием: не только для RTX 4090! (Поддержка серий RTX 30, 40 и 50)
+
 > [!NOTE] 
-> ## <img src="https://flagpedia.net/data/flags/w580/ru.gif" width="26" alt="RU"> [RU] Совместимость с оборудованием: не только для RTX 4090!Совместимость с оборудованием: не только для RTX 4090! (Поддержка серий RTX 30, 40 и 50)
 >
 > Хотя тестирование и проверка работы **Viking Engine** в экстремальных режимах проводились на видеокарте **RTX 4090 (24 ГБ)**, любой пользователь с графическим процессором NVIDIA серии **RTX 30, 40 или 50** (с объемом видеопамяти от 8 ГБ до 24+ ГБ) может клонировать этот репозиторий и сразу же приступить к обучению моделей.
 >
@@ -56,6 +58,8 @@
 > ### Рекомендации по быстрой настройке для GPU с 8–16 ГБ видеопамяти и 32 ГБ оперативной памяти
 > * **8–12 ГБ видеопамяти (VRAM):** установите `layer_offloading: true` (`0.75`) и `low_vram: false`.
 > * **32 ГБ оперативной памяти (RAM):** установите параметр `layer_offloading_transformer_percent` в диапазоне от `0.50` до `0.75`. Также убедитесь, что в Windows настроен файл подкачки (pagefile) объемом **32–64 ГБ** на SSD-накопителе (NVMe) — это позволит избежать проблем, связанных с нехваткой системной памяти.
+
+</details>
 
 
 > [!TIP]
