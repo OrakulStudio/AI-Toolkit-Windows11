@@ -9,6 +9,11 @@ from safetensors import safe_open
 from safetensors.torch import load_file
 from torchvision.transforms.functional import to_tensor
 from transformers import AutoImageProcessor, Qwen2Tokenizer
+from toolkit.memory_management.manager import MemoryManager
+from optimum.quanto import freeze
+from toolkit.dequantize import patch_dequantization_on_save
+from toolkit.util.quantize import get_qtype, quantize, quantize_model
+
 
 from toolkit.accelerator import unwrap_model
 try:
@@ -158,7 +163,6 @@ class MossImageModel(BaseModel):
     def _load_transformer(self) -> MossImageTransformer:
         self.print_and_status_update("Loading transformer (MossImageTransformer)")
         base = self.model_config.name_or_path
-        qtype = self.model_config.qtype if self.model_config.quantize else None
         if os.path.isdir(base):
             folder = os.path.join(base, "transformer")
             if not os.path.isdir(folder):
@@ -179,13 +183,13 @@ class MossImageModel(BaseModel):
         else:
             path = comfy_transformer_file(
                 base,
-                qtype=qtype,
+                qtype=None,
                 hf_token=HF_TOKEN,
                 status_fn=self.print_and_status_update,
             )
         self.print_and_status_update(f" - transformer weights: {path}")
         return MossImageTransformer.load_model(
-            path, dtype=self.torch_dtype, qtype=qtype, quantize_on_load=False
+            path, dtype=self.torch_dtype, qtype=None, quantize_on_load=False
         )
 
     def _load_text_encoder(self):
@@ -224,6 +228,16 @@ class MossImageModel(BaseModel):
             self.image_processor = AutoImageProcessor.from_pretrained(
                 _hub_file_folder(QWEN35_9B_REPO, "preprocessor_config.json")
             )
+
+        text_encoder.to(self.device_torch, dtype=self.torch_dtype)
+        flush()
+
+        if self.model_config.quantize_te:
+            self.print_and_status_update("Quantizing Qwen3.5 text encoder")
+            quantize(text_encoder, weights=get_qtype(self.model_config.qtype_te))
+            freeze(text_encoder)
+            flush()
+
         text_encoder.eval()
         text_encoder.requires_grad_(False)
         return text_encoder
@@ -257,10 +271,44 @@ class MossImageModel(BaseModel):
         self.print_and_status_update("Loading MOSS-Image model")
 
         transformer = self._load_transformer()
+        transformer.to(self.quantize_device, dtype=self.torch_dtype)
+
+        if self.model_config.quantize:
+            patch_dequantization_on_save(transformer)
+            self.print_and_status_update("Quantizing Transformer")
+            quantize_model(self, transformer)
+            flush()
+        else:
+            transformer.to(self.device_torch, dtype=self.torch_dtype)
         flush()
+
+        if (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        ):
+            MemoryManager.attach(
+                transformer,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_transformer_percent,
+            )
+
+        if self.model_config.low_vram:
+            self.print_and_status_update("Moving transformer to CPU")
+            transformer.to("cpu")
 
         text_encoder = self._load_text_encoder()
         flush()
+
+        if (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        ):
+            MemoryManager.attach(
+                text_encoder,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+            )
+
         tokenizer = self._load_tokenizer()
 
         vae = self._load_vae()
