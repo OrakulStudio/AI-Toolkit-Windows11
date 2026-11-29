@@ -66,9 +66,9 @@
 > 
 
 > [!TIP]
-> >
-> > <details>
-> > <summary> <b> MOSS Image (`moss_image`): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)</b></summary>
+> 
+> <details>
+> <summary> <b> MOSS Image (`moss_image`): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)</b></summary>
 > >
 > >Full hardware-level memory management and quantization support has been integrated into the **MOSS-Image** (`OpenMOSS-Team/MOSS-Image-Base`) training pipeline, enabling zero-OOM LoRA/LoKr training across GPUs from **8 GB to 24+ GB VRAM**.
 > >
