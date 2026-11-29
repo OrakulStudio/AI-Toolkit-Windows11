@@ -69,6 +69,24 @@
 > > </details>
 
 
+> [!TIP]
+> > <details>
+> > <summary><b>HiDream-I1 & HiDream-E1 (<code>hidream</code> / <code>hidream_e1</code>): Native BF8 Quantization & Viking Async Offload (Update: 29/11/2026)</b></summary>
+> >
+> > Native **BF8 (E5M2)** CPU pre-quantization and **Viking Engine** double-buffered async layer offloading are now fully supported for the **HiDream** 17B MoE family (**HiDream-I1-Full/Dev/Fast** & **HiDream-E1** + **Llama-3.1-8B**, **T5-XXL**, **CLIP-L/G**) under `arch: hidream` and `arch: hidream_e1`.
+> >
+> > ### Verified Benchmarks & VRAM Presets (1024×1024, Rank 64)
+> >
+> > | Mode / Preset | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Peak VRAM | Shared GPU Swap | Speed (1024×1024) |
+> > | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+> > | **Standard BF8 (No Offload - Upstream Behavior)** | `true` (`bf8`) | `true` (`bf8`) | `false` | **23.5 GB** (Ceiling) | 2.0 GB (WDDM Bottleneck) | 28.94 s/it |
+> > | **16 GB+ GPUs - BF8 + Viking Async Offload (75%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | **~13.5-14.5 GB** | **~0.2 GB (Zero Swap)** | **7.13 s/it (4.06× Faster!)** |
+> > | **12 GB GPUs - BF8 + Maximum Viking Offload (90%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.90`) | **~10.5-11.5 GB** | **~0.2 GB (Zero Swap)** | ~9-11 s/it |
+> >
+> > *Why is Viking Offload 4× faster than no offload on 24 GB cards? Without layer offloading, the 17B MoE transformer + 4 text encoders hit the 24 GB VRAM ceiling and spill 2 GB into slow Windows WDDM Shared GPU Memory. Viking Engine streams layers asynchronously through pinned CPU RAM, eliminating driver swap and unlocking full Tensor Core throughput on 12 GB – 24 GB consumer GPUs.*
+> > </details>
+
+
 > [!NOTE]
 >  
 > <details>

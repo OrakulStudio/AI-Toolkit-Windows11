@@ -18,7 +18,8 @@ from toolkit.dequantize import patch_dequantization_on_save
 from toolkit.accelerator import get_accelerator, unwrap_model
 from optimum.quanto import freeze, QTensor
 from toolkit.util.mask import generate_random_mask, random_dialate_mask
-from toolkit.util.quantize import quantize, get_qtype
+from toolkit.util.quantize import quantize, get_qtype, quantize_model
+from toolkit.memory_management import MemoryManager
 from transformers import T5TokenizerFast, T5EncoderModel, CLIPTextModel, CLIPTokenizer, TorchAoConfig as TorchAoConfigTransformers
 from .src.pipelines.hidream_image.pipeline_hidream_image import HiDreamImagePipeline
 from .src.models.transformers.transformer_hidream_image import HiDreamImageTransformer2DModel
@@ -95,6 +96,15 @@ class HidreamModel(BaseModel):
         llama_model_path = self.model_config.model_kwargs.get('llama_model_path', LLAMA_MODEL_PATH)
         
         scheduler = HidreamModel.get_train_scheduler()
+
+        use_transformer_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
+        use_te_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
         
         self.print_and_status_update("Loading llama 8b model")
         
@@ -109,17 +119,30 @@ class HidreamModel(BaseModel):
             output_attentions=True,
             torch_dtype=torch.bfloat16,
         )
-        text_encoder_4.to(self.device_torch, dtype=dtype)
         
         if self.model_config.quantize_te:
-            self.print_and_status_update("Quantizing llama 8b model")
+            self.print_and_status_update(f"Quantizing llama 8b model ({self.model_config.qtype_te})")
             quantization_type = get_qtype(self.model_config.qtype_te)
             quantize(text_encoder_4, weights=quantization_type)
             freeze(text_encoder_4)
-        
-        if self.low_vram:
-            # unload it for now
+
+        if use_te_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Llama-3.1-8B ({self.model_config.layer_offloading_text_encoder_percent * 100:.0f}% offload)"
+            )
+            MemoryManager.attach(
+                text_encoder_4,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=[text_encoder_4.model.embed_tokens],
+            )
+            text_encoder_4.model.embed_tokens.to(self.device_torch, dtype=dtype)
+            if hasattr(text_encoder_4.model, "norm"):
+                text_encoder_4.model.norm.to(self.device_torch, dtype=dtype)
+        elif self.low_vram:
             text_encoder_4.to('cpu')
+        else:
+            text_encoder_4.to(self.device_torch, dtype=dtype)
             
         flush()
         
@@ -131,34 +154,29 @@ class HidreamModel(BaseModel):
             torch_dtype=torch.bfloat16
         )
         
-        if not self.low_vram:
-            transformer.to(self.device_torch, dtype=dtype)
-        
         if self.model_config.quantize:
-            self.print_and_status_update("Quantizing transformer")
-            quantization_type = get_qtype(self.model_config.qtype)
-            if self.low_vram:
-                # move and quantize only certain pieces at a time.
-                all_blocks = list(transformer.double_stream_blocks) + list(transformer.single_stream_blocks)
-                self.print_and_status_update(" - quantizing transformer blocks")
-                for block in tqdm(all_blocks):
-                    block.to(self.device_torch, dtype=dtype)
-                    quantize(block, weights=quantization_type)
-                    freeze(block)
-                    block.to('cpu')
-                    # flush()
-                
-                self.print_and_status_update(" - quantizing extras")
-                transformer.to(self.device_torch, dtype=dtype)
-                quantize(transformer, weights=quantization_type)
-                freeze(transformer)
-            else: 
-                quantize(transformer, weights=quantization_type)
-                freeze(transformer)
-            
-        if self.low_vram:
-            # unload it for now
+            self.print_and_status_update(f"Quantizing transformer ({self.model_config.qtype})")
+            quantize_model(self, transformer)
+            flush()
+
+        if use_transformer_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to Transformer ({self.model_config.layer_offloading_transformer_percent * 100:.0f}% offload)"
+            )
+            MemoryManager.attach(
+                transformer,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_transformer_percent,
+            )
+            # Keep non-offloaded embedders and output projections on GPU
+            for mod_name in ["x_embedder", "t_embedder", "p_embedder", "caption_projection", "final_layer"]:
+                mod = getattr(transformer, mod_name, None)
+                if mod is not None and hasattr(mod, "to"):
+                    mod.to(self.device_torch, dtype=dtype)
+        elif self.low_vram:
             transformer.to('cpu')
+        else:
+            transformer.to(self.device_torch, dtype=dtype)
         
         flush()
         
@@ -202,14 +220,30 @@ class HidreamModel(BaseModel):
             extras_path,
             subfolder="text_encoder_3",
             torch_dtype=torch.bfloat16
-        ).to(self.device_torch, dtype=dtype)
+        )
         
         if self.model_config.quantize_te:
-            self.print_and_status_update("Quantizing T5")
+            self.print_and_status_update(f"Quantizing T5 ({self.model_config.qtype_te})")
             quantization_type = get_qtype(self.model_config.qtype_te)
             quantize(text_encoder_3, weights=quantization_type)
             freeze(text_encoder_3)
             flush()
+
+        if use_te_offload:
+            self.print_and_status_update(
+                f"Attaching Viking MemoryManager to T5-XXL ({self.model_config.layer_offloading_text_encoder_percent * 100:.0f}% offload)"
+            )
+            MemoryManager.attach(
+                text_encoder_3,
+                self.device_torch,
+                offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=[text_encoder_3.shared],
+            )
+            text_encoder_3.shared.to(self.device_torch, dtype=dtype)
+            if hasattr(text_encoder_3.encoder, "final_layer_norm"):
+                text_encoder_3.encoder.final_layer_norm.to(self.device_torch, dtype=dtype)
+        else:
+            text_encoder_3.to(self.device_torch, dtype=dtype)
         
         tokenizer_3 = T5Tokenizer.from_pretrained(
             extras_path,
@@ -217,18 +251,17 @@ class HidreamModel(BaseModel):
         )
         flush()
         
-        if self.low_vram:
-            self.print_and_status_update("Moving everything to device")
-            # move it all back
+        if self.low_vram and not use_transformer_offload:
+            self.print_and_status_update("Moving transformer to device")
             transformer.to(self.device_torch, dtype=dtype)
-            vae.to(self.device_torch, dtype=dtype)
+
+        if self.low_vram and not use_te_offload:
+            self.print_and_status_update("Moving text encoders to device")
             text_encoder.to(self.device_torch, dtype=dtype)
             text_encoder_2.to(self.device_torch, dtype=dtype)
-            text_encoder_4.to(self.device_torch, dtype=dtype)
             text_encoder_3.to(self.device_torch, dtype=dtype)
+            text_encoder_4.to(self.device_torch, dtype=dtype)
             
-        # set to eval mode
-        # transformer.eval()
         vae.eval()
         text_encoder.eval()
         text_encoder_2.eval()
@@ -255,13 +288,10 @@ class HidreamModel(BaseModel):
         tokenizer_list = [tokenizer, tokenizer_2, tokenizer_3, tokenizer_4]
         
         for te in text_encoder_list:
-            # set the dtype
-            te.to(self.device_torch, dtype=dtype)
-            # freeze the model
+            if not use_te_offload:
+                te.to(self.device_torch, dtype=dtype)
             freeze(te)
-            # set to eval mode
             te.eval()
-            # set the requires grad to false
             te.requires_grad_(False)
         
         flush()
@@ -387,7 +417,11 @@ class HidreamModel(BaseModel):
         return noise_pred
     
     def get_prompt_embeds(self, prompt: str) -> PromptEmbeds:
-        self.text_encoder_to(self.device_torch, dtype=self.torch_dtype)
+        if not (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        ):
+            self.text_encoder_to(self.device_torch, dtype=self.torch_dtype)
         max_sequence_length = 128
         prompt_embeds, pooled_prompt_embeds = self.pipeline._encode_prompt(
             prompt = prompt,
@@ -450,4 +484,3 @@ class HidreamModel(BaseModel):
     
     def get_base_model_version(self):
         return "hidream_i1"
-    
