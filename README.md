@@ -20,10 +20,10 @@
 > >
 > >| Target Hardware | `quantize` | `qtype` | `layer_offloading` | `offload_percent` | Peak VRAM (1024×1024, Rank 64) |
 > >| :--- | :---: | :---: | :---: | :---: | :---: |
-> >| **24 GB+ (RTX 3090 / 4090) — Pure Quality** | `false` | — | `false` | `1` | ~15.0 GB (`bf16` Uncompressed) |
-> >| **12–16 GB (RTX 3060 12G / 4060 Ti / 4080) — Fast** | `true` | `bf8` | `false` | `1` | ~10.5 GB (~2.32 s/it on 4090) |
-> >| **8–12 GB — Pure `bf16` (No Quantization)** | `false` | — | `true` | `0.75` | ~8.1 GB (~3.21 s/it on 4090) |
-> >| **6–8 GB — Ultra-Low VRAM Combo** | `true` | `bf8` | `true` | `0.75` | ~5.0 GB |
+> >| **24 GB+ (RTX 3090 / 4090) - Pure Quality** | `false` | — | `false` | `1` | ~15.0 GB (`bf16` Uncompressed) |
+> >| **12-16 GB (RTX 3060 12G / 4060 Ti / 4080) - Fast** | `true` | `bf8` | `false` | `1` | ~10.5 GB (~2.32 s/it on 4090) |
+> >| **8-12 GB - Pure `bf16` (No Quantization)** | `false` | — | `true` | `0.75` | ~8.1 GB (~3.21 s/it on 4090) |
+> >| **6-8 GB - Ultra-Low VRAM Combo** | `true` | `bf8` | `true` | `0.75` | ~5.0 GB |
 > >
 > > ### 📄 Example Configuration Snippet
 > >
@@ -60,9 +60,9 @@
 > >
 > > | GPU Tier / Mode | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Peak VRAM | Speed (1024×1024) |
 > > | :--- | :--- | :--- | :--- | :--- | :--- |
-> > | **24 GB+ (RTX 3090 / 4090) — Pure BF16** | `false` | `false` | `false` | **18.4 GB** | Max Native |
-> > | **16 GB (RTX 4060 Ti 16G / 4080) — Fast BF8** | `true` (`bf8`) | `true` (`bf8`) | `false` | **13.0 GB** | **2.64 s/it** |
-> > | **12 GB (RTX 3060 12G / 4070) — Viking Offload** | `false` (`bf16`) | `false` (`bf16`) | `true` (`0.75`) | **10.5 GB** | **3.73 s/it** |
+> > | **24 GB+ (RTX 3090 / 4090) - Pure BF16** | `false` | `false` | `false` | **18.4 GB** | Max Native |
+> > | **16 GB (RTX 4060 Ti 16G / 4080) - Fast BF8** | `true` (`bf8`) | `true` (`bf8`) | `false` | **13.0 GB** | **2.64 s/it** |
+> > | **12 GB (RTX 3060 12G / 4070) - Viking Offload** | `false` (`bf16`) | `false` (`bf16`) | `true` (`0.75`) | **10.5 GB** | **3.73 s/it** |
 > > | **8 GB (Entry-Level Combo)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | **~6.5 GB** | Stable (No OOM) |
 > >
 > > *Note: Both **Z-Image (Base)** and **Z-Image-Turbo** use `arch: zimage` (specify `Tongyi-MAI/Z-Image` or `Tongyi-MAI/Z-Image-Turbo` in `name_or_path`). LoRA weights are automatically exported with ComfyUI-compatible `diffusion_model.` prefixes.*
