@@ -122,6 +122,23 @@
 > > </details>
 
 
+> [!TIP]
+> > <details>
+> > <summary><b>Qwen-Image-2.1 (<code>qwen_image_2</code>): Native BF8 Quantization & Viking Async Offload (Update: 30/11/2026)</b></summary>
+> >
+> > Native **BF8 (E5M2)** quantization and **Viking Engine** async layer offloading are supported for **Qwen-Image-2.1** (7B Single-Stream DiT, 32 layers + **Qwen3-VL-8B** + VAE) under `arch: qwen_image_2`.
+> >
+> > ### VRAM Presets & Measured Speed (1024×1024, Rank 64)
+> >
+> > | Mode / Preset | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Notes | Measured Speed (1024×1024) |
+> > | :--- | :--- | :--- | :--- | :--- | :--- |
+> > | **24 GB (RTX 4090) - Fast BF8** | `true` (`bf8`) | `true` (`bf8`) | `false` (`0.0`) | Max throughput on 24 GB VRAM | **~2.84 s/it** |
+> > | **24 GB (RTX 4090) - Viking Offload** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | Extra headroom for larger batches/res | **~3.21 s/it** |
+> >
+> > *Note: Specify `Qwen/Qwen-Image-2.1` in `name_or_path` and `arch: qwen_image_2`. LoRA weights export with ComfyUI-compatible prefixes.*
+> > </details
+
+
 > [!NOTE]
 >  
 > <details>
@@ -476,6 +493,7 @@ Metrics in screenshots
 - [stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) **(SDXL)**
 - [HiDream-ai/HiDream-I1-Full](https://huggingface.co/HiDream-ai/HiDream-I1-Full) **(HiDream I1)**
 - [Qwen/Qwen-Image](https://huggingface.co/Qwen/Qwen-Image) **(Qwen-Image)**
+- [Qwen/Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) **(Qwen-Image-2.1)**
 - [Tongyi-MAI/Z-Image](https://huggingface.co/Tongyi-MAI/Z-Image) **(Z-Image)**
 - [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) **(Z-Image Turbo)**
 - [lodestones/Chroma1-Base](https://huggingface.co/lodestones/Chroma1-Base/tree/main/transformer) **(Chroma)**
@@ -1085,6 +1103,7 @@ Configs go in viking_train/ folder.
 - [stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) **(SDXL)**
 - [HiDream-ai/HiDream-I1-Full](https://huggingface.co/HiDream-ai/HiDream-I1-Full) **(HiDream I1)**
 - [Qwen/Qwen-Image](https://huggingface.co/Qwen/Qwen-Image) **(Qwen-Image)**
+- [Qwen/Qwen-Image-2.1](https://huggingface.co/Qwen/Qwen-Image-2.1) **(Qwen-Image-2.1)**
 - [Tongyi-MAI/Z-Image](https://huggingface.co/Tongyi-MAI/Z-Image) **(Z-Image)**
 - [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) **(Z-Image Turbo)**
 - [lodestones/Chroma1-Base](https://huggingface.co/lodestones/Chroma1-Base/tree/main/transformer) **(Chroma)**
