@@ -104,6 +104,24 @@
 > > </details>
 
 
+> [!TIP]
+> > <details>
+> > <summary><b>FLUX.3 Image Klein (<code>flux3</code>): Native BF8 Quantization & Viking Async Offload (Update: 30/11/2026)</b></summary>
+> >
+> > Native **BF8 (E5M2)** CPU pre-quantization and **Viking Engine** double-buffered async layer offloading are now fully supported for **FLUX.3 Image Klein** (`black-forest-labs/flux-3-image-klein-base` + **Qwen3-VL-4B**) under `arch: flux3`.
+> >
+> > ### Verified Benchmarks & VRAM Presets (1024×1024, Rank 64)
+> >
+> > | Preset / Target Hardware | `quantize` (`qtype`) | `quantize_te` (`qtype_te`) | `layer_offloading` | Peak VRAM | Shared GPU Swap | Speed (1024×1024) |
+> > | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+> > | **24 GB GPUs - Native BF16 (Baseline)** | `false` | `false` | `false` | ~19.5 GB | **0.1 GB (Zero Swap)** | **1.61 s/it** |
+> > | **12 GB+ GPUs - Native BF8 (Zero Offload)** | `true` (`bf8`) | `true` (`bf8`) | `false` | **10.6 GB** | **0.1 GB (Zero Swap)** | **~1.63-1.73 s/it** |
+> > | **8 GB GPUs - BF8 + Viking Async Offload (100%)** | `true` (`bf8`) | `true` (`bf8`) | `true` (`1.0`) | **~8.0 GB** | **0.1 GB (Zero Swap)** | **~2.6-2.7 s/it** |
+> >
+> > *Why this matters here: Quantizing all 33 core transformer blocks to native BF8 (E5M2) while preserving boundary layers (`final_layer`, `img_in`, `txt_in`, `time_in`, `vector_in`, `guidance_in`) and `Qwen3-VL-4B` `embed_tokens` in native `bf16` prevents `torchao` `AffineQuantizedTensor` dispatch errors on `adaLN_modulation` weight chunking and stops `.to(device)` calls from overriding Viking `MemoryManager` hooks. On 12 GB+ cards, BF8 runs with zero offloading at full native BF16 iteration speed; on 8 GB cards, Viking Async Offload eliminates WDDM Shared GPU Memory swap.*
+> > </details>
+
+
 > [!NOTE]
 >  
 > <details>

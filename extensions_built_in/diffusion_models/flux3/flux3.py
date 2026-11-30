@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, List, Optional
 
 import torch
 import torch.nn.functional as F
-from safetensors.torch import load_file, save_file
+from safetensors.torch import load_file
 from transformers import AutoProcessor
 try:
     from transformers import AutoModelForVision2Seq
@@ -12,11 +12,9 @@ except ImportError:
     from transformers import AutoModelForImageTextToText as AutoModelForVision2Seq
 
 from toolkit.prompt_utils import PromptEmbeds
-from toolkit.accelerator import unwrap_model
 from toolkit.basic import flush
-from toolkit.config_modules import GenerateImageConfig, ModelConfig
+from toolkit.config_modules import ModelConfig
 from toolkit.memory_management.manager import MemoryManager
-from toolkit.metadata import get_meta_for_safetensors
 from toolkit.models.base_model import BaseModel
 from toolkit.samplers.custom_flowmatch_sampler import CustomFlowMatchEulerDiscreteScheduler
 from toolkit.util.quantize import quantize, get_qtype, quantize_model
@@ -78,6 +76,20 @@ class Flux3Model(BaseModel):
     def get_bucket_divisibility(self):
         return 16
 
+    @property
+    def _is_transformer_offloaded(self) -> bool:
+        return bool(
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
+
+    @property
+    def _is_te_offloaded(self) -> bool:
+        return bool(
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_text_encoder_percent > 0
+        )
+
     def load_te(self):
         dtype = self.torch_dtype
         self.print_and_status_update("Loading Qwen3-VL-4B")
@@ -88,27 +100,46 @@ class Flux3Model(BaseModel):
             ignore_mismatched_sizes=True,
         )
 
-        text_encoder.to(self.device_torch, dtype=dtype)
+        # Квантуем на quantize_device (обычно CPU при low_vram), чтобы не словить OOM до сжатия
+        text_encoder.to(self.quantize_device, dtype=dtype)
         text_encoder.eval()
         text_encoder.requires_grad_(False)
         flush()
 
         if self.model_config.quantize_te:
             self.print_and_status_update("Quantizing Qwen3-VL")
-            quantize(text_encoder, weights=get_qtype(self.model_config.qtype))
+            qtype_name = getattr(self.model_config, "qtype_te", None) or self.model_config.qtype
+            quantize(text_encoder, weights=get_qtype(qtype_name))
             from optimum.quanto import freeze
             freeze(text_encoder)
             flush()
 
-        if (
-            self.model_config.layer_offloading
-            and self.model_config.layer_offloading_text_encoder_percent > 0
-        ):
+        if self._is_te_offloaded:
+            ignore_mods = []
+            for path in [
+                ("model", "language_model", "embed_tokens"),
+                ("model", "embed_tokens"),
+                ("language_model", "embed_tokens"),
+            ]:
+                obj = text_encoder
+                for attr in path:
+                    obj = getattr(obj, attr, None)
+                    if obj is None:
+                        break
+                if obj is not None:
+                    ignore_mods.append(obj)
+                    break
+
             MemoryManager.attach(
                 text_encoder,
                 self.device_torch,
                 offload_percent=self.model_config.layer_offloading_text_encoder_percent,
+                ignore_modules=ignore_mods,
             )
+            for m in ignore_mods:
+                m.to(self.device_torch, dtype=dtype)
+        elif not self.model_config.low_vram:
+            text_encoder.to(self.device_torch)
 
         processor = AutoProcessor.from_pretrained(QWEN3_VL_PATH)
         processor.tokenizer.padding_side = "right"
@@ -125,9 +156,7 @@ class Flux3Model(BaseModel):
 
         with torch.device("meta"):
             transformer = Flux3Transformer(Flux3TransformerParams())
-            # --- СЮДА ЕЁ ПЕРЕНЕСИ ---
-            transformer.config = type('obj', (object,), {'patch_size': 2})()
-            # -----------------------
+            transformer.config = type("obj", (object,), {"patch_size": 2})()
 
         transformer_path = model_path
         if os.path.isdir(model_path):
@@ -156,23 +185,56 @@ class Flux3Model(BaseModel):
 
         transformer.to(self.quantize_device, dtype=dtype)
 
+        # Оставляем граничные слои (final_layer, img_in, txt_in, time/vector/guidance_in)
+        # в нативном bf16, чтобы torchao AffineQuantizedTensor не ломал .chunk(2) в adaLN_modulation
+        orig_order = list(transformer._modules.keys())
+        block_root_names = {
+            "content_mode_blocks",
+            "txt_mode_blocks",
+            "single_blocks",
+        }
+        protected_modules = {
+            name: transformer._modules[name]
+            for name in orig_order
+            if name not in block_root_names and transformer._modules[name] is not None
+        }
+
         if self.model_config.quantize:
             patch_dequantization_on_save(transformer)
             self.print_and_status_update("Quantizing transformer")
-            quantize_model(self, transformer)
+            for name in protected_modules:
+                transformer._modules.pop(name, None)
+            try:
+                quantize_model(self, transformer)
+            finally:
+                restored = {}
+                for name in orig_order:
+                    if name in protected_modules:
+                        restored[name] = protected_modules[name]
+                    elif name in transformer._modules:
+                        restored[name] = transformer._modules[name]
+                transformer._modules.clear()
+                transformer._modules.update(restored)
             flush()
-        else:
-            transformer.to(self.device_torch, dtype=dtype)
 
-        if (
-            self.model_config.layer_offloading
-            and self.model_config.layer_offloading_transformer_percent > 0
-        ):
+        # Не грузим весь трансформер в VRAM, если включён MemoryManager
+        if self._is_transformer_offloaded:
             MemoryManager.attach(
                 transformer,
                 self.device_torch,
                 offload_percent=self.model_config.layer_offloading_transformer_percent,
             )
+            for mod in protected_modules.values():
+                if hasattr(mod, "to"):
+                    mod.to(self.device_torch, dtype=dtype)
+        else:
+            if self.model_config.quantize:
+                transformer.to(self.device_torch)
+                for mod in protected_modules.values():
+                    if hasattr(mod, "to"):
+                        mod.to(self.device_torch, dtype=dtype)
+            else:
+                transformer.to(self.device_torch, dtype=dtype)
 
         # ====================== TEXT ENCODER ======================
         text_encoder, processor = self.load_te()
@@ -197,8 +259,11 @@ class Flux3Model(BaseModel):
 
         vae_sd = load_file(vae_path, device="cpu")
         vae.load_state_dict(vae_sd, strict=False)
-        vae.to(self.device_torch, dtype=dtype)
         vae.eval().requires_grad_(False)
+        if self.model_config.low_vram:
+            vae.to("cpu", dtype=dtype)
+        else:
+            vae.to(self.device_torch, dtype=dtype)
         del vae_sd
         flush()
 
@@ -212,12 +277,12 @@ class Flux3Model(BaseModel):
 
         self.print_and_status_update("FLUX.3 Image Klein loaded")
 
-
     def get_prompt_embeds(self, prompt):
         if isinstance(prompt, str):
             prompt = [prompt]
 
-        if next(self.text_encoder.parameters()).device != self.device_torch:
+        # Двигаем на GPU вручную ТОЛЬКО если не работает MemoryManager
+        if not self._is_te_offloaded and next(self.text_encoder.parameters()).device != self.device_torch:
             self.text_encoder.to(self.device_torch)
 
         ctx = encode_flux3_prompt(
@@ -228,6 +293,11 @@ class Flux3Model(BaseModel):
             dtype=self.torch_dtype,
             pad_multiple=80,
         )
+
+        if self.model_config.low_vram and not self._is_te_offloaded:
+            self.text_encoder.to("cpu")
+            flush()
+
         return PromptEmbeds(ctx)
 
     def get_noise_prediction(
@@ -241,7 +311,8 @@ class Flux3Model(BaseModel):
         device = self.device_torch
         dtype = self.torch_dtype
 
-        if next(self.model.parameters()).device == torch.device("cpu"):
+        # Не ломаем MemoryManager принудительным .to(device)
+        if not self._is_transformer_offloaded and next(self.model.parameters()).device == torch.device("cpu"):
             self.model.to(device)
 
         batch_size = latent_model_input.shape[0]
@@ -254,16 +325,13 @@ class Flux3Model(BaseModel):
                 t = t.expand(batch_size)
 
             raw_embeds = text_embeddings.text_embeds if hasattr(text_embeddings, "text_embeds") else text_embeddings
-            
-            # Режем 3D-тензор батча на список 2D-тензоров, как того хочет FLUX
+
             if torch.is_tensor(raw_embeds) and raw_embeds.ndim == 3:
                 embeds = [raw_embeds[i] for i in range(raw_embeds.shape[0])]
             else:
                 embeds = raw_embeds if isinstance(raw_embeds, list) else [raw_embeds]
 
-            # ВОТ ЭТУ СТРОКУ Я ПРОЕБАЛ:
             ctx, ctx_ids, ts_ctx = build_text_conditioning(embeds, device, dtype)
-            
 
             latent_model_input = latent_model_input.to(device, dtype)
             _, _, h_lat, w_lat = latent_model_input.shape
@@ -340,13 +408,19 @@ class Flux3Model(BaseModel):
         if dtype is None:
             dtype = self.torch_dtype
 
-        if next(self.vae.parameters()).device == torch.device("cpu"):
+        vae_was_cpu = next(self.vae.parameters()).device == torch.device("cpu")
+        if vae_was_cpu:
             self.vae.to(device)
 
         images = torch.stack(
             [img.to(device, dtype=self.vae.dtype) for img in image_list]
         )
         latents = self.vae.encode(images)
+
+        if self.model_config.low_vram and vae_was_cpu:
+            self.vae.to("cpu")
+            flush()
+
         return latents.to(device, dtype=dtype)
 
     def get_base_model_version(self):
