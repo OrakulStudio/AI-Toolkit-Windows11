@@ -159,8 +159,8 @@
 > > * **32 GB System RAM:** Keep `layer_offloading_transformer_percent` between `0.50` and `0.75` and ensure you have a **32–64 GB Windows Pagefile** configured on your NVMe SSD to prevent host memory limits.
 > 
 > </details>
-> 
-> 
+ 
+ 
 > <details>
 > <summary><img src="https://flagcdn.com/w40/ua.png" width="22" alt="UA" /> <b> Сумісність із обладнанням: не лише для RTX 4090!(Підтримка серій RTX 30, 40 та 50) </b></summary>
 >  
@@ -179,8 +179,8 @@
 > > * **32 ГБ оперативної пам’яті (RAM):** Встановіть параметр `layer_offloading_transformer_percent` у діапазоні від `0.50` до `0.75`. Також переконайтеся, що у Windows налаштовано файл підкачки (pagefile) обсягом **32–64 ГБ** на вашому NVMe SSD - це допоможе уникнути проблем, пов’язаних з обмеженням обсягу системної пам’яті.
 > 
 > </details>
-> 
-> 
+ 
+ 
 > <details>
 > <summary><img src="https://flagcdn.com/w40/ru.png" width="22" alt="RU" /> <b> Совместимость с оборудованием: не только для RTX 4090!(Поддержка серий RTX 30, 40 и 50) </b></summary>
 > 
