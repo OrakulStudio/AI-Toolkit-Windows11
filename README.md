@@ -200,7 +200,7 @@
 > > * **32 ГБ оперативной памяти (RAM):** установите параметр `layer_offloading_transformer_percent` в диапазоне от `0.50` до `0.75`. Также убедитесь, что в Windows настроен файл подкачки (pagefile) объемом **32–64 ГБ** на SSD-накопителе (NVMe) — это позволит избежать проблем, связанных с нехваткой системной памяти.
 > 
 > </details>
-> 
+ 
 
 
 > [!IMPORTANT]
@@ -299,7 +299,7 @@ uv pip install --no-cache-dir -r requirements.txt
 
 
 > [!IMPORTANT]
-> # 🚀 ORAKUL STUDIO V2.1 MAJOR UPDATE
+> #  ORAKUL STUDIO V2.1 MAJOR UPDATE
 > ### Complete Architectural Overhaul | Maximum Speed ​​| Clean Terminal
 >
 > **Orakul Studio Toolkit** has transitioned to an entirely new, custom-built training core! We have unlocked peak performance on GPUs like the **RTX 4090 (24GB)** and higher.
@@ -320,7 +320,7 @@ engine:
 offload: false   # DISABLED: Model stays entirely in VRAM; no offloading to CPU
 low_vram: false  # DISABLED: Low-VRAM mode turned off for maximum FPS
 
-### 🚀 Step-by-step guide to starting training
+###  Step-by-step guide to starting training
 
 All commands should be executed sequentially from the repository's root directory.
 
