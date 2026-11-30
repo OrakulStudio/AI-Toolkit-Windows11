@@ -1,23 +1,22 @@
 from functools import partial
-import torch
-from toolkit.prompt_utils import PromptEmbeds
 from PIL import Image
-from diffusers import UniPCMultistepScheduler
 import torch
+from diffusers import UniPCMultistepScheduler
+from torchvision.transforms import functional as TF
+
+from toolkit.basic import flush
 from toolkit.config_modules import GenerateImageConfig, ModelConfig
+from toolkit.data_transfer_object.data_loader import DataLoaderBatchDTO
+from toolkit.models.wan21.wan21 import AggressiveWanUnloadPipeline, Wan21
+from toolkit.models.wan21.wan_utils import add_first_frame_conditioning_v22
+from toolkit.prompt_utils import PromptEmbeds
 from toolkit.samplers.custom_flowmatch_sampler import (
     CustomFlowMatchEulerDiscreteScheduler,
 )
+
 from .wan22_pipeline import Wan22Pipeline
 
-from toolkit.data_transfer_object.data_loader import DataLoaderBatchDTO
-from torchvision.transforms import functional as TF
 
-from toolkit.models.wan21.wan21 import Wan21, AggressiveWanUnloadPipeline
-from toolkit.models.wan21.wan_utils import add_first_frame_conditioning_v22
-
-
-# for generation only?
 scheduler_configUniPC = {
     "_class_name": "UniPCMultistepScheduler",
     "_diffusers_version": "0.35.0.dev0",
@@ -49,28 +48,44 @@ scheduler_configUniPC = {
     "use_karras_sigmas": False,
 }
 
-# for training. I think it is right
 scheduler_config = {
     "num_train_timesteps": 1000,
     "shift": 5.0,
     "use_dynamic_shifting": False,
 }
 
-# TODO: this is a temporary monkeypatch to fix the time text embedding to allow for batch sizes greater than 1. Remove this when the diffusers library is fixed.
+
+def _get_module_device(module: torch.nn.Module) -> torch.device:
+    dev = getattr(module, "device", None)
+    if isinstance(dev, torch.device):
+        return dev
+    param = next(module.parameters(), None)
+    return param.device if param is not None else torch.device("cpu")
+
+
+# Temporary monkeypatch to fix time_text_embedder for batch_size > 1 and quantized weights
 def time_text_monkeypatch(
     self,
     timestep: torch.Tensor,
     encoder_hidden_states,
-    encoder_hidden_states_image = None,
-    timestep_seq_len = None,
+    encoder_hidden_states_image=None,
+    timestep_seq_len=None,
 ):
     timestep = self.timesteps_proj(timestep)
     if timestep_seq_len is not None:
-        timestep = timestep.unflatten(0, (encoder_hidden_states.shape[0], timestep_seq_len))
+        timestep = timestep.unflatten(
+            0, (encoder_hidden_states.shape[0], timestep_seq_len)
+        )
 
-    time_embedder_dtype = next(iter(self.time_embedder.parameters())).dtype
-    if timestep.dtype != time_embedder_dtype and time_embedder_dtype != torch.int8:
-        timestep = timestep.to(time_embedder_dtype)
+    time_embedder_param = next(iter(self.time_embedder.parameters()), None)
+    if time_embedder_param is not None:
+        time_embedder_dtype = time_embedder_param.dtype
+        if time_embedder_dtype in (torch.float16, torch.bfloat16, torch.float32):
+            if timestep.dtype != time_embedder_dtype:
+                timestep = timestep.to(time_embedder_dtype)
+        elif timestep.dtype != encoder_hidden_states.dtype:
+            timestep = timestep.to(encoder_hidden_states.dtype)
+
     temb = self.time_embedder(timestep).type_as(encoder_hidden_states)
     timestep_proj = self.time_proj(self.act_fn(temb))
 
@@ -79,6 +94,7 @@ def time_text_monkeypatch(
         encoder_hidden_states_image = self.image_embedder(encoder_hidden_states_image)
 
     return temb, timestep_proj, encoder_hidden_states, encoder_hidden_states_image
+
 
 class Wan225bModel(Wan21):
     arch = "wan22_5b"
@@ -102,20 +118,23 @@ class Wan225bModel(Wan21):
             noise_scheduler=noise_scheduler,
             **kwargs,
         )
-
         self._wan_cache = None
-    
+
     def load_model(self):
         super().load_model()
-        
-        # patch the condition embedder
-        self.model.condition_embedder.forward = partial(time_text_monkeypatch, self.model.condition_embedder)
+        self.model.condition_embedder.forward = partial(
+            time_text_monkeypatch, self.model.condition_embedder
+        )
 
     def get_bucket_divisibility(self):
-        # 16x compression  and 2x2 patch size
+        # 16x compression and 2x2 patch size
         return 32
 
     def get_generation_pipeline(self):
+        use_transformer_offload = (
+            self.model_config.layer_offloading
+            and self.model_config.layer_offloading_transformer_percent > 0
+        )
         scheduler = UniPCMultistepScheduler(**self._wan_generation_scheduler_config)
         pipeline = Wan22Pipeline(
             vae=self.vae,
@@ -126,14 +145,13 @@ class Wan225bModel(Wan21):
             scheduler=scheduler,
             expand_timesteps=self._wan_expand_timesteps,
             device=self.device_torch,
-            aggressive_offload=self.model_config.low_vram,
+            aggressive_offload=self.model_config.low_vram
+            and not use_transformer_offload,
         )
-
-        pipeline = pipeline.to(self.device_torch)
-
+        if not use_transformer_offload and not self.model_config.low_vram:
+            pipeline = pipeline.to(self.device_torch)
         return pipeline
 
-    # static method to get the scheduler
     @staticmethod
     def get_train_scheduler():
         scheduler = CustomFlowMatchEulerDiscreteScheduler(**scheduler_config)
@@ -151,7 +169,6 @@ class Wan225bModel(Wan21):
         generator: torch.Generator,
         extra: dict,
     ):
-        # reactivate progress bar since this is slooooow
         pipeline.set_progress_bar_config(disable=False)
 
         num_frames = (
@@ -166,15 +183,11 @@ class Wan225bModel(Wan21):
             control_img = Image.open(gen_config.ctrl_img).convert("RGB")
 
             d = self.get_bucket_divisibility()
-
-            # make sure they are divisible by d
             height = height // d * d
             width = width // d * d
 
-            # resize the control image
             control_img = control_img.resize((width, height), Image.LANCZOS)
 
-            # 5. Prepare latent variables
             num_channels_latents = self.transformer.config.in_channels
             latents = pipeline.prepare_latents(
                 1,
@@ -196,9 +209,21 @@ class Wan225bModel(Wan21):
                 - 1.0
             )  # normalize to [-1, 1]
 
-            gen_config.latents, noise_mask = add_first_frame_conditioning_v22(
-                latent_model_input=latents, first_frame=first_frame_n1p1, vae=self.vae
-            )
+            vae_was_on_cpu = _get_module_device(self.vae).type == "cpu"
+            if vae_was_on_cpu:
+                self.vae.to(self.device_torch)
+            try:
+                gen_config.latents, noise_mask = add_first_frame_conditioning_v22(
+                    latent_model_input=latents,
+                    first_frame=first_frame_n1p1,
+                    vae=self.vae,
+                )
+            finally:
+                if vae_was_on_cpu and (
+                    self.model_config.low_vram or self.model_config.layer_offloading
+                ):
+                    self.vae.to("cpu")
+                    flush()
 
         output = pipeline(
             prompt_embeds=conditional_embeds.text_embeds.to(
@@ -220,14 +245,10 @@ class Wan225bModel(Wan21):
             **extra,
         )[0]
 
-        # shape = [1, frames, channels, height, width]
-        batch_item = output[0]  # list of pil images
+        batch_item = output[0]  # list of PIL images
         if gen_config.num_frames > 1:
-            return batch_item  # return the frames.
-        else:
-            # get just the first image
-            img = batch_item[0]
-        return img
+            return batch_item
+        return batch_item[0]
 
     def get_noise_prediction(
         self,
@@ -237,13 +258,9 @@ class Wan225bModel(Wan21):
         batch: DataLoaderBatchDTO,
         **kwargs,
     ):
-        # videos come in (bs, num_frames, channels, height, width)
-        # images come in (bs, channels, height, width)
-
-        # for wan, only do i2v for video for now. Images do normal t2i
         conditioned_latent = latent_model_input
         noise_mask = None
-        
+
         if batch.dataset_config.do_i2v:
             with torch.no_grad():
                 frames = batch.tensor
@@ -251,31 +268,42 @@ class Wan225bModel(Wan21):
                     first_frames = frames
                 elif len(frames.shape) == 5:
                     first_frames = frames[:, 0]
-                    # Add conditioning using the standalone function
-                    conditioned_latent, noise_mask = add_first_frame_conditioning_v22(
-                        latent_model_input=latent_model_input.to(
-                            self.device_torch, self.torch_dtype
-                        ),
-                        first_frame=first_frames.to(self.device_torch, self.torch_dtype),
-                        vae=self.vae,
-                    )
+                    vae_was_on_cpu = _get_module_device(self.vae).type == "cpu"
+                    if vae_was_on_cpu:
+                        self.vae.to(self.device_torch)
+                    try:
+                        conditioned_latent, noise_mask = (
+                            add_first_frame_conditioning_v22(
+                                latent_model_input=latent_model_input.to(
+                                    self.device_torch, self.torch_dtype
+                                ),
+                                first_frame=first_frames.to(
+                                    self.device_torch, self.torch_dtype
+                                ),
+                                vae=self.vae,
+                            )
+                        )
+                    finally:
+                        if vae_was_on_cpu and (
+                            self.model_config.low_vram
+                            or self.model_config.layer_offloading
+                        ):
+                            self.vae.to("cpu")
+                            flush()
                 else:
                     raise ValueError(f"Unknown frame shape {frames.shape}")
 
-                # make the noise mask
                 if noise_mask is None:
                     noise_mask = torch.ones(
                         conditioned_latent.shape,
                         dtype=conditioned_latent.dtype,
                         device=conditioned_latent.device,
                     )
-                # todo write this better
+
                 t_chunks = torch.chunk(timestep, timestep.shape[0])
                 out_t_chunks = []
                 for t in t_chunks:
-                    # seq_len: num_latent_frames * latent_height//2 * latent_width//2
                     temp_ts = (noise_mask[0][0][:, ::2, ::2] * t).flatten()
-                    # batch_size, seq_len
                     temp_ts = temp_ts.unsqueeze(0)
                     out_t_chunks.append(temp_ts)
                 timestep = torch.cat(out_t_chunks, dim=0)
@@ -283,7 +311,9 @@ class Wan225bModel(Wan21):
         noise_pred = self.model(
             hidden_states=conditioned_latent,
             timestep=timestep,
-            encoder_hidden_states=text_embeddings.text_embeds,
+            encoder_hidden_states=text_embeddings.text_embeds.to(
+                self.device_torch, dtype=self.torch_dtype
+            ),
             return_dict=False,
             **kwargs,
         )[0]
