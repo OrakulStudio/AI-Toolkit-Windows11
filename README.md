@@ -204,7 +204,6 @@
 > [!IMPORTANT]
 > > <details>
 > > <summary><b>Fix for LoRA keys for MOSS-Image (ComfyUI) (<code>MOSS-Image</code>)</b></summary>
-> > **Fix for LoRA keys for MOSS-Image (ComfyUI)**
 > >
 > > In the initial commit adding support for **MOSS-Image (Base)**, LoRA weights were saved with the prefix `transformer.` instead of `diffusion_model.`. As a result, ComfyUI would skip these layers during loading (triggering a `[WARNING] lora key not loaded` message).
 > >
