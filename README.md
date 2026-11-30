@@ -136,7 +136,7 @@
 > > | **24 GB (RTX 4090) - Viking Offload** | `true` (`bf8`) | `true` (`bf8`) | `true` (`0.75`) | Extra headroom for larger batches/res | **~3.21 s/it** |
 > >
 > > *Note: Specify `Qwen/Qwen-Image-2.1` in `name_or_path` and `arch: qwen_image_2`. LoRA weights export with ComfyUI-compatible prefixes.*
-> > </details
+> > </details>
 
 
 > [!NOTE]
