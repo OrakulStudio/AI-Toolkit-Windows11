@@ -35,7 +35,7 @@
 > 3. Fine-tune any parameter in **[3]**, export the YAML, or launch training directly (**[5]**) with automatic log saving.
 > 4. Use **[7] Load Saved Config** to pick any existing `.yaml` from `viking_train`, edit its parameters on the fly, and resume training immediately.
 > >
-> </details
+> </details>
 
 
 > [!TIP]
