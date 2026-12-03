@@ -35,7 +35,14 @@
 >2. Pick a template via **[1] Select Template** and configure your run in **[2] Quick Setup** (model name, dataset folder drag-and-drop, resolution, rank, LR, quantization, and layer offloading).
 >3. Fine-tune any parameter in **[3]**, export the YAML, or launch training directly (**[5]**) with automatic log saving.
 >4. Use **[7] Load Saved Config** to pick any existing `.yaml` from `viking_train`, edit its parameters on the fly, and resume training immediately.
->>
+>
+>
+>| | | |
+>|---|---|---|
+>Viking Launcher
+>![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/orakul_report/Viking%20Launcher1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/orakul_report/Viking%20Launcher2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/orakul_report/Viking%20Launcher3.png) |
+>
+>
 ></details>
 
 
