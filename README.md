@@ -6,7 +6,7 @@
 > [!TIP]
 >
 > <details>
-> <summary> <b> Viking Train Hub - Интерактивный интерфейс (без ручной правки YAML) (Update: 3/12/2026)</b></summary> 
+> <summary> <b> Viking Train Hub - Interactive CLI (No Manual YAML Editing) (Update: 3/12/2026)</b></summary> 
 >
 >Для тех, кто не хочет каждый раз вручную копаться в `.yaml` конфигах, в тулкит встроен чистый консольный интерфейс (TUI) на русском и английском языках.
 >
