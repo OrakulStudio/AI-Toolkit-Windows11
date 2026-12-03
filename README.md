@@ -2,6 +2,42 @@
 [![DOI](https://img.shields.io/badge/DOI.org/10.5281/zenodo.22700108-blue.svg?style=flat&logo=doi)](https://doi.org/10.5281/zenodo.22700108)
 ---
 
+
+> [!TIP]
+> > <details>
+> > <summary> <b> Viking Train Hub - Интерактивный интерфейс (без ручной правки YAML) (Update: 3/12/2026)</b></summary> 
+> 
+> Для тех, кто не хочет каждый раз вручную копаться в `.yaml` конфигах, в тулкит встроен чистый консольный интерфейс (TUI) на русском и английском языках.
+> 
+> **Запуск:**
+> * `start_viking_ru.bat` - русская версия
+> * `start_viking_hand.bat` - английская версия
+> 
+> **Как это работает:**
+> 1. Внутри папки `viking_train` находится каталог `Template` с готовыми шаблонами под **все поддерживаемые модели** (21 архитектура: FLUX.1/2/3, Klein, Qwen-Image, Wan 2.2, HiDream, Chroma, Moss, Z-Image, LTX-2, OmniGen2 и др.).
+> 2. Выбираете нужный шаблон в пункте **[1]** — и сразу настраиваете обучение через **[2] Быстрая настройка** (имя, drag-and-drop папки датасета, разрешение, ранг, LR, квантование и выгрузка слоёв).
+> 3. Все параметры можно точечно подкрутить в пункте **[3]**, сохранить готовый конфиг в `viking_train` или сразу запустить обучение (**[5]**) с автоматическим сохранением лога.
+> 4. Пункт **[7] Загрузить сохранённый конфиг** позволяет в пару кликов выбрать любой ранее созданный `.yaml`, отредактировать параметры и сразу продолжить обучение.
+> 
+> ---
+> 
+> ## Viking Train Hub - Interactive CLI (No Manual YAML Editing)
+> 
+> If you don't want to edit `.yaml` configuration files manually every time, the toolkit includes a clean interactive terminal interface (TUI) available in English and Russian.
+> 
+> **Launch:**
+> * `start_viking_hand.bat` - English version
+> * `start_viking_ru.bat` - Russian version
+> 
+> **Features:**
+> 1. Inside `viking_train`, the `Template` folder contains ready-to-use presets for **all supported models** (21 architectures: FLUX.1/2/3, Klein, Qwen-Image, Wan 2.2, HiDream, Chroma, Moss, Z-Image, LTX-2, OmniGen2, etc.).
+> 2. Pick a template via **[1] Select Template** and configure your run in **[2] Quick Setup** (model name, dataset folder drag-and-drop, resolution, rank, LR, quantization, and layer offloading).
+> 3. Fine-tune any parameter in **[3]**, export the YAML, or launch training directly (**[5]**) with automatic log saving.
+> 4. Use **[7] Load Saved Config** to pick any existing `.yaml` from `viking_train`, edit its parameters on the fly, and resume training immediately.
+> >
+> </details
+
+
 > [!TIP]
 > 
 > > <details>

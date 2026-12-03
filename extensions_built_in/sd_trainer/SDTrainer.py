@@ -2130,8 +2130,8 @@ class SDTrainer(BaseSDTrainProcess):
                         
                         summary_parts.append(
                             f"  -> Layer [{layer_short}]: "
-                            f"Active Axes = {active_rank}/{total_rank} | "
-                            f"Dominant Feature (Max SVD) = {max_s:.4f}"
+                            f"Trainable Vectors = {active_rank}/{total_rank} | "
+                            f"Peak Signal       = {max_s:.4f}"
                         )
                         if len(summary_parts) >= 4:
                             break
