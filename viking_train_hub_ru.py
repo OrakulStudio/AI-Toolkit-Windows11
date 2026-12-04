@@ -916,6 +916,173 @@ def select_template_menu(templates: list[Path], current_state: dict) -> dict:
     return new_state
 
 
+def show_info():
+    clear_screen()
+    print_header()
+
+    # 1. ЖЁСТКОЕ ПРАВИЛО
+    console.print(
+        Panel(
+            "[bold bright_white]НЕ ТРОГАЙ БАЗОВЫЕ КОНСТАНТЫ СВОИМИ ГРЯЗНЫМИ РУКАМИ.[/bold bright_white]\n\n"
+            "Оставляй [bold bright_yellow]linear_alpha = 64[/bold bright_yellow], "
+            "[bold bright_yellow]conv = 32[/bold bright_yellow], "
+            "[bold bright_yellow]conv_alpha = 64[/bold bright_yellow] и автопилот динамической альфы без изменений.\n"
+            "ЕДИНСТВЕННЫЙ параметр ёмкости, который здесь нужно менять — это [bold bright_yellow]linear (Rank / Ранг)[/bold bright_yellow].\n"
+            "Также держи [bold bright_yellow]low_vram = false[/bold bright_yellow], когда включён [bold bright_yellow]layer_offloading = true[/bold bright_yellow] "
+            "(одновременное включение ломает потоки CUDA и даёт задержки до 750 мс).\n"
+            "Сломаешь константы — сломаешь автопилот скейлинга и получишь мыло.",
+            title="[bold bright_yellow] КРИТИЧЕСКОЕ ПРАВИЛО — ПРОЧТИ ПЕРЕД ЗАПУСКОМ [/bold bright_yellow]",
+            box=box.HEAVY,
+            border_style="bright_red",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Страница 1/2] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    if nav == "0":
+        return
+    
+    clear_screen()
+    print_header()
+    
+    
+
+    # 2. SVD HEALTH MONITOR
+    console.print(
+        Panel(
+            "[bold white]Принцип работы:[/bold white] LoRA хранит поправки к весам в двух матрицах (Delta W = B * A). "
+            "SVD (сингулярное разложение, W = U * Sigma * V^T) в реальном времени раскладывает эти матрицы на "
+            "независимые направления обучения, отсортированные по силе. Обычный Loss показывает только среднюю температуру "
+            "по больнице и часто врёт, а SVD-монитор показывает, какой объём заданного ранга нейросеть задействует [bold white]на самом деле[/bold white].\n\n"
+            "[bold white]Как читать 4 строки в консоли:[/bold white]\n"
+            "  * [bold bright_yellow]Layer \\[lora_down][/bold bright_yellow] (Строки 1 и 3 — входная проекция): "
+            "На старте заполнена шумом, поэтому почти сразу показывает максимум (например, 128/128).\n"
+            "  * [bold bright_yellow]Layer \\[lora_up][/bold bright_yellow] (Строка 2 — ГЛАВНЫЙ ИНДИКАТОР): "
+            "Обучаемые векторы внимания, которые реально записывают стиль или персонажа. Если ты задал ранг 128, "
+            "а потолок упёрся в 35/128 — это НЕ ошибка: датасету больше не нужно, задирать ранг выше бессмысленно.\n"
+            "  * [bold bright_yellow]Layer \\[lora_up][/bold bright_yellow] (Строка 4 — глубокий слой): "
+            "Отвечает за сложную композицию и мелкие детали; просыпается медленнее второй строки (например, 99/128 -> 104/128).\n\n"
+            "[bold white]Ключевые метрики и алерты:[/bold white]\n"
+            "  * [white]Active Axes = X/Y[/white]: сколько сингулярных осей (X) из заданного в конфиге ранга (Y) реально работает.\n"
+            "  * [white]Dominant Feature (Max SVD)[/white]: сила главного вектора. "
+            "Здоровый диапазон: [bold green]0.5 - 1.5[/bold green]. Скачки выше [bold bright_yellow]2.0 - 2.5[/bold bright_yellow] — риск переобучения и артефактов.\n"
+            "  * [bold bright_yellow]\\[!] SVD ALERT: critical changes at the step X![/bold bright_yellow]: без паники. "
+            "Пропиши свой .txt лог в 13-й строке файла [white]monitor.py[/white] (LOG_FILE) и глянь график Loss: если Loss "
+            "продолжает плавно падать — модель просто перестроила векторы под новый элемент; если Loss улетел в бесконечность — взрыв градиентов, стопай обучение.",
+            title="[bold white] SVD HEALTH MONITOR — КАК ЭТО РАБОТАЕТ [/bold white]",
+            box=box.ROUNDED,
+            border_style="bright_yellow",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Страница 2/3] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    if nav == "0":
+        return
+    
+    clear_screen()
+    print_header()
+
+
+
+    # 3. ПОДГОТОВКА И РАЗМЕР ДАТАСЕТА
+    console.print(
+        Panel(
+            "[bold white]Качество (без сюсюканий):[/bold white]\n"
+            "Вопреки всем мифам и досужим россказням: загрузишь мыло — получишь мыло. Да, нейронка в какой-то мере "
+            "вытянет фактуру, но датасет должен быть вычищен и обработан так же качественно, как твоя лучшая домашняя "
+            "фотография на печать. Если хочешь просто побаловаться — вообще не читай дальше, закрывай эту страницу и всё.\n\n"
+            "[bold white]Размер датасета:[/bold white]\n"
+            "  * [bold bright_yellow]Персонажи / люди:[/bold bright_yellow] проверено на практике — прокатывает даже от [bold white]15 фото[/bold white]. "
+            "Но будь готов, что в зависимости от базы (FLUX.1 или FLUX.2) такая модель может получиться более жёсткой "
+            "и трудноуправляемой в сложных сценах — не всегда, но это нужно учитывать.\n"
+            "  * [bold bright_yellow]Стили:[/bold bright_yellow] от [bold white]100 до 500+ картинок[/bold white] можно закидывать смело и не стесняясь, "
+            "если позволяют ресурсы и время.\n\n"
+            "[bold white]Выбор функции потерь (Loss):[/bold white]\n"
+            "  * [white]mse + balanced[/white] — портреты, фотореализм, точная внешность (попиксельная точность, максимальная скорость).\n"
+            "  * [white]perceptual + style[/white] — живопись, масло, акварель, уголь, фактура мазка (замороженный VGG19 + torch.bmm; +1-2 ГБ VRAM, на 20-30% медленнее).",
+            title="[bold white] ПОДГОТОВКА И РАЗМЕР ДАТАСЕТА [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Страница 3/4] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    if nav == "0":
+        return
+    
+    clear_screen()
+    print_header()
+    
+    
+
+    # 4. НОВОВВЕДЕНИЯ VIKING ENGINE (ВЫЖИМКА ЗА ГОД)
+    innov_table = Table(box=box.SIMPLE_HEAD, expand=True)
+    innov_table.add_column("КОМПОНЕНТ", style="bold white", ratio=1)
+    innov_table.add_column("ЧТО ПЕРЕПИСАНО И ЗАЧЕМ", style="dim white", ratio=3)
+
+    innov_table.add_row(
+        "Чистый CLI\n(без Web-UI)",
+        "Gradio и Streamlit вырезаны полностью. Веб-оболочки под капотом принудительно ставят alpha=16 (убивая высокие ранги) и роняют асинхронные потоки вывода CUDA.",
+    )
+    innov_table.add_row(
+        "Viking Engine\n(manager_modules.pyd)",
+        "Асинхронный оффлоад с двойной буферизацией через pinned CPU RAM (пока считается слой N, в параллельном CUDA-потоке уже едет слой N+1). Проверен вплоть до Rank 2048 на 32B FLUX.2 (RTX 4090, offload 0.71) и до 4x быстрее на HiDream / Qwen-Image за счёт ухода от свопа WDDM.",
+    )
+    innov_table.add_row(
+        "Protocol Orakul-60\nи нативный BF16",
+        "Аппаратное FP8 (E5M2) предквантование на CPU (сохраняет текстуру кожи) + жёсткая инициализация LoRA в bfloat16 (lora_special.py, BaseSDTrainProcess.py) + фикс пропуска .alpha в network_mixins.py (убирает просадку сигнала в 64 раза на Rank 1024). ~1.5 с/шаг на FLUX.3 Klein; в 24.5 раза быстрее базы на Rank 512 FLUX.2.",
+    )
+    innov_table.add_row(
+        "Perceptual Loss\nи тишина Timer",
+        "Переписан VGG19 loss (style.py): убрана утечка VRAM на градиентах замороженного VGG19, матрица Грама переведена на torch.bmm. timer.py заглушен, чтобы не грузить CPU и шину на каждом микрошаге.",
+    )
+    innov_table.add_row(
+        "Железо и стек\n(21 архитектура)",
+        "Работает на RTX 30/40/50 (8-24+ ГБ VRAM; Ampere bf16 + Ada/Blackwell bf8; RTX 20 / GTX 10 не поддерживаются). 21 готовый шаблон (FLUX.1/2/3, Klein, Qwen-Image/2.1, MOSS-Image, Z-Image, HiDream, Wan 2.2, LTX-2, Chroma, OmniGen2). Python 3.12 (venv_312) + график EMA в MONITOR.py + автоапдейтер update_toolkit.bat.",
+    )
+
+    console.print(
+        Panel(
+            innov_table,
+            title="[bold white] VIKING ENGINE — КЛЮЧЕВЫЕ НОВОВВЕДЕНИЯ [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+        )
+    )
+    
+    
+    
+    nav = Prompt.ask("\n[Страница 4/5] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    if nav == "0":
+        return
+    
+    clear_screen()
+    print_header()
+    
+
+    # 5. ССЫЛКИ И ПРУФЫ
+    console.print(
+        Panel(
+            "[bold white]GitHub (тулкит и код):[/bold white]      https://github.com/OrakulStudio\n"
+            "[bold white]GitHub (бенчмарки и логи):[/bold white]  https://github.com/OrakulStudio/FLUX2-RANK-2048\n"
+            "[bold white]HuggingFace:[/bold white]                https://huggingface.co/OrakulStorm\n"
+            "[bold white]Civitai (модели R32-2048):[/bold white]  https://civitai.com/user/orakul_studio\n"
+            "[bold white]Почта:[/bold white]                      orakulstorm@gmail.com",
+            title="[bold white] ССЫЛКИ И ПРУФЫ [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+            padding=(1, 2),
+        )
+    )
+
+    Prompt.ask("\nНажми Enter для возврата", default="")
+
+
 def main():
     templates = discover_templates()
     if not templates:
@@ -948,6 +1115,7 @@ def main():
         table.add_row("5", "ЗАПУСК ОБУЧЕНИЯ", f"Собрать конфиг, писать log_{current_state['name']}.txt и старт")
         table.add_row("6", "Очистка папки", "Удалить сгенерированные конфиги или сбросить шаблоны")
         table.add_row("7", "Загрузить конфиг", "Выбрать готовый .yaml из viking_train и продолжить обучение")
+        table.add_row("8", "Инфо", "Правила, SVD-монитор, гайд по датасету, нововведения и ссылки")
 
         console.print(
             Panel(
@@ -961,12 +1129,12 @@ def main():
             Panel(
                 f"Активно: [white]{current_state['name']}.yaml[/white]  |  "
                 f"Rank: {current_state['linear']}/{current_state['alpha']}  |  LR: {current_state['lr']}\n"
-                "Actions: [1-7] Run Module | [0] Quit",
+                "Actions: [1-8] Run Module | [0] Quit",
                 box=box.ROUNDED,
                 border_style=BORDER_STYLE,
             )
         )
-        choice = Prompt.ask("> Select action (0-7)", default="5").strip()
+        choice = Prompt.ask("> Select action (0-8)", default="5").strip()
 
         if choice == "0":
             break
@@ -986,6 +1154,8 @@ def main():
             clean_viking_train_folder()
         elif choice == "7":
             current_state = load_saved_config_menu(current_state)
+        elif choice == "8":
+            show_info()    
 
 
 if __name__ == "__main__":

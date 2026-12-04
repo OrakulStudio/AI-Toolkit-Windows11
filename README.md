@@ -2,6 +2,20 @@
 [![DOI](https://img.shields.io/badge/DOI.org/10.5281/zenodo.22700108-blue.svg?style=flat&logo=doi)](https://doi.org/10.5281/zenodo.22700108)
 ---
 
+> [!CAUTION]
+> **DO NOT TOUCH THE `network:` CONSTANTS.**
+> If editing YAML manually, change **ONLY `linear` (Rank)**. Leave everything else untouched.
+> *(В секции `network:` ничего не менять — меняйте только `linear`.)*
+>
+> ```yaml
+> network:
+>   type: lora
+>   linear: 128        # <-- ONLY change this (Rank)
+>   linear_alpha: 64   # DO NOT TOUCH
+>   conv: 32           # DO NOT TOUCH
+>   conv_alpha: 64     # DO NOT TOUCH
+> ```
+
 
 > [!TIP]
 >

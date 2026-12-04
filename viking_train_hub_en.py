@@ -908,6 +908,170 @@ def select_template_menu(templates: list[Path], current_state: dict) -> dict:
     return new_state
 
 
+def show_info():
+    clear_screen()
+    print_header()
+
+    # 1. CRITICAL RULE
+    console.print(
+        Panel(
+            "[bold bright_white]DO NOT TOUCH THE CORE CONSTANTS WITH YOUR DIRTY HANDS.[/bold bright_white]\n\n"
+            "Leave [bold bright_yellow]linear_alpha = 64[/bold bright_yellow], "
+            "[bold bright_yellow]conv = 32[/bold bright_yellow], "
+            "[bold bright_yellow]conv_alpha = 64[/bold bright_yellow], and the dynamic alpha autopilot untouched.\n"
+            "The ONLY parameter you are supposed to adjust for capacity is [bold bright_yellow]linear (Rank)[/bold bright_yellow].\n"
+            "Also keep [bold bright_yellow]low_vram = false[/bold bright_yellow] when [bold bright_yellow]layer_offloading = true[/bold bright_yellow] "
+            "(enabling both causes CUDA stream contention and up to 750 ms stalls).\n"
+            "Break the constants — break the scaling autopilot and get soap.",
+            title="[bold bright_yellow] CRITICAL RULE — READ BEFORE TRAINING [/bold bright_yellow]",
+            box=box.HEAVY,
+            border_style="bright_red",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Page 1/2] Press Enter for next (or 0 to return)", default="").strip()
+    if nav == "0":
+        return
+
+    clear_screen()
+    print_header()
+    
+
+    # 2. SVD HEALTH MONITOR
+    console.print(
+        Panel(
+            "[bold white]Principle:[/bold white] LoRA stores weight updates in two low-rank matrices (Delta W = B * A). "
+            "SVD (Singular Value Decomposition, W = U * Sigma * V^T) breaks those matrices down live during training into "
+            "independent learning directions sorted by strength. Unlike raw Loss (which only shows a rough average and often lies), "
+            "the SVD monitor shows how much of your configured rank the network is [bold white]actually using[/bold white].\n\n"
+            "[bold white]How to read the 4 console lines:[/bold white]\n"
+            "  * [bold bright_yellow]Layer \\[lora_down][/bold bright_yellow] (Lines 1 & 3 — Input Projection): "
+            "Initialized with noise, so it typically shows full capacity (e.g. 128/128) from step 0.\n"
+            "  * [bold bright_yellow]Layer \\[lora_up][/bold bright_yellow] (Line 2 — PRIMARY METRIC): "
+            "Trainable attention vectors actively writing your style or character. If you set rank 128 and this caps at 35/128, "
+            "it is NOT an error — the dataset/model only needs 35 vectors; pushing rank higher adds zero detail.\n"
+            "  * [bold bright_yellow]Layer \\[lora_up][/bold bright_yellow] (Line 4 — Deep Block): "
+            "Handles complex composition and fine detail; wakes up slower than Line 2 (e.g. 99/128 -> 104/128).\n\n"
+            "[bold white]Key metrics & alerts:[/bold white]\n"
+            "  * [white]Active Axes = X/Y[/white]: Active singular vectors (X) out of configured rank (Y).\n"
+            "  * [white]Dominant Feature (Max SVD)[/white]: Strength of the main learned direction. "
+            "Healthy range: [bold green]0.5 - 1.5[/bold green]. Spikes above [bold bright_yellow]2.0 - 2.5[/bold bright_yellow] = overfitting risk.\n"
+            "  * [bold bright_yellow]\\[!] SVD ALERT: critical changes at step X![/bold bright_yellow]: Do not panic. "
+            "Set LOG_FILE on line 13 in [white]monitor.py[/white] and check the Loss curve: if Loss keeps dropping, "
+            "the model just reorganized vectors for a new dataset element; if Loss spikes to infinity, a gradient explosion occurred — stop the run.",
+            title="[bold white] SVD HEALTH MONITOR — HOW IT WORKS [/bold white]",
+            box=box.ROUNDED,
+            border_style="bright_yellow",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Page 2/3] Press Enter for next (or 0 to return)", default="").strip()
+    if nav == "0":
+        return
+
+    clear_screen()
+    print_header()
+    
+
+    # 3. DATASET PREP & SIZING
+    console.print(
+        Panel(
+            "[bold white]Quality (No Sugarcoating):[/bold white]\n"
+            "Contrary to every myth out there, a neural network does NOT turn garbage into gold. "
+            "Feed it soap — you get soap. The engine can pull out some texture, but your dataset must be cleaned, "
+            "cropped, and graded with the exact same discipline as your best home photo for print. "
+            "If you just want to mess around half-assed, close this page now.\n\n"
+            "[bold white]Dataset Size:[/bold white]\n"
+            "  * [bold bright_yellow]Characters / People:[/bold bright_yellow] Proven to work even from [bold white]15 images[/bold white]. "
+            "Be ready that depending on the base architecture (FLUX.1 vs FLUX.2), a low-count character LoRA can turn out "
+            "stiffer and harder to steer into complex scenes — not always, but expect it.\n"
+            "  * [bold bright_yellow]Styles:[/bold bright_yellow] Throw in [bold white]100 to 500+ images[/bold white] without hesitation, "
+            "as long as your hardware and time allow it.\n\n"
+            "[bold white]Loss Mode Quick Rule:[/bold white]\n"
+            "  * [white]mse + balanced[/white] — Portraits, photorealism, identity (pixel-accurate, fastest).\n"
+            "  * [white]perceptual + style[/white] — Oil, watercolor, charcoal, brush styles (uses frozen VGG19 + torch.bmm; +1-2 GB VRAM, ~20-30% slower).",
+            title="[bold white] DATASET PREPARATION & SIZE [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Page 3/4] Press Enter for next (or 0 to return)", default="").strip()
+    if nav == "0":
+        return
+
+    clear_screen()
+    print_header()
+    
+
+    # 4. VIKING ENGINE INNOVATIONS (1-YEAR CHANGELOG)
+    innov_table = Table(box=box.SIMPLE_HEAD, expand=True)
+    innov_table.add_column("COMPONENT", style="bold white", ratio=1)
+    innov_table.add_column("WHAT WAS REWRITTEN & WHY IT MATTERS", style="dim white", ratio=3)
+
+    innov_table.add_row(
+        "Pure CLI (No Web UI)",
+        "Gradio/Streamlit stripped completely. Web UIs force alpha=16 under the hood (killing high-rank training) and crash async CUDA stdout streams.",
+    )
+    innov_table.add_row(
+        "Viking Engine\n(manager_modules.pyd)",
+        "Double-buffered async CUDA offloading via pinned CPU RAM (streams layer N+1 while computing layer N). Proven up to Rank 2048 on 32B FLUX.2 (RTX 4090, offload 0.71) and up to 4x faster on HiDream / Qwen-Image by eliminating WDDM driver swap.",
+    )
+    innov_table.add_row(
+        "Protocol Orakul-60\n& Native BF16",
+        "Native FP8 (E5M2) CPU pre-quantization (preserves skin texture) + strict bfloat16 LoRA initialization (lora_special.py, BaseSDTrainProcess.py) + network_mixins.py alpha-skip fix (prevents 64x signal collapse at Rank 1024). ~1.5 s/it on FLUX.3 Klein; 24.5x faster than upstream at Rank 512 FLUX.2.",
+    )
+    innov_table.add_row(
+        "Perceptual Loss\n& Timer Silence",
+        "Rewritten VGG19 loss (style.py): eliminated VRAM gradient leak on frozen reference VGG19 and switched Gram matrix to torch.bmm. timer.py silenced to remove per-step CPU polling overhead.",
+    )
+    innov_table.add_row(
+        "Hardware & Stack\n(21 Architectures)",
+        "Supports RTX 30/40/50 GPUs (8-24+ GB VRAM; Ampere bf16 + Ada/Blackwell native bf8; RTX 20/GTX 10 unsupported). 21 ready templates (FLUX.1/2/3, Klein, Qwen-Image/2.1, MOSS-Image, Z-Image, HiDream, Wan 2.2, LTX-2, Chroma, OmniGen2). Python 3.12 (venv_312) + MONITOR.py EMA graph + safe one-click update_toolkit.bat.",
+    )
+
+    console.print(
+        Panel(
+            innov_table,
+            title="[bold white] VIKING ENGINE — CORE INNOVATIONS [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Page 4/5] Press Enter for next (or 0 to return)", default="").strip()
+    if nav == "0":
+        return
+
+    clear_screen()
+    print_header()
+    
+
+    # 5. LINKS & PROOF
+    console.print(
+        Panel(
+            "[bold white]GitHub (Toolkit & Code):[/bold white]    https://github.com/OrakulStudio\n"
+            "[bold white]GitHub (Benchmarks & Logs):[/bold white] https://github.com/OrakulStudio/FLUX2-RANK-2048\n"
+            "[bold white]HuggingFace:[/bold white]                https://huggingface.co/OrakulStorm\n"
+            "[bold white]Civitai (Models R32-2048):[/bold white]  https://civitai.com/user/orakul_studio\n"
+            "[bold white]Contact:[/bold white]                    orakulstorm@gmail.com",
+            title="[bold white] LINKS & PROOFS [/bold white]",
+            box=box.ROUNDED,
+            border_style=BORDER_STYLE,
+            padding=(1, 2),
+        )
+    )
+
+    Prompt.ask("\nPress Enter to return", default="")
+
+
 def main():
     templates = discover_templates()
     if not templates:
@@ -940,6 +1104,7 @@ def main():
         table.add_row("5", "START TRAINING", f"Build YAML, save log_{current_state['name']}.txt & run trainer")
         table.add_row("6", "Clean viking_train", "Remove generated YAMLs or reset folder")
         table.add_row("7", "Load Saved Config", "Pick existing .yaml from viking_train to resume training")
+        table.add_row("8", "Info", "Core rules, SVD Monitor, dataset guide, changelog & links")
 
         console.print(
             Panel(
@@ -953,12 +1118,12 @@ def main():
             Panel(
                 f"Active: [white]{current_state['name']}.yaml[/white]  |  "
                 f"Rank: {current_state['linear']}/{current_state['alpha']}  |  LR: {current_state['lr']}\n"
-                "Actions: [1-7] Run Module | [0] Quit",
+                "Actions: [1-8] Run Module | [0] Quit",
                 box=box.ROUNDED,
                 border_style=BORDER_STYLE,
             )
         )
-        choice = Prompt.ask("> Select action (0-7)", default="5").strip()
+        choice = Prompt.ask("> Select action (0-8)", default="5").strip()
 
         if choice == "0":
             break
@@ -978,6 +1143,8 @@ def main():
             clean_viking_train_folder()
         elif choice == "7":
             current_state = load_saved_config_menu(current_state)
+        elif choice == "8":
+            show_info()
 
 
 if __name__ == "__main__":
