@@ -5,7 +5,7 @@
 > [!CAUTION]
 > **DO NOT TOUCH THE `network:` CONSTANTS.**
 > If editing YAML manually, change **ONLY `linear` (Rank)**. Leave everything else untouched.
-> *(В секции `network:` ничего не менять — меняйте только `linear`.)*
+> *(В секции `network:` ничего не менять - меняйте только `linear`.)*
 >
 > ```yaml
 > network:
