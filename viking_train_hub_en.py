@@ -915,7 +915,7 @@ def show_info():
     # 1. CRITICAL RULE
     console.print(
         Panel(
-            "[bold bright_white]DO NOT TOUCH THE CORE CONSTANTS WITH YOUR DIRTY HANDS.[/bold bright_white]\n\n"
+            "[bold bright_white]DO NOT TOUCH THE CORE CONSTANTS.[/bold bright_white]\n\n"
             "Leave [bold bright_yellow]linear_alpha = 64[/bold bright_yellow], "
             "[bold bright_yellow]conv = 32[/bold bright_yellow], "
             "[bold bright_yellow]conv_alpha = 64[/bold bright_yellow], and the dynamic alpha autopilot untouched.\n"
@@ -938,8 +938,51 @@ def show_info():
     clear_screen()
     print_header()
     
+    
+    # 2. RESEARCH & NEW PARAMETERS
+    console.print(
+        Panel(
+            "[bold bright_white]Empirical notes from live training runs & SVD checks:[/bold bright_white]\n\n"
+            "[bold bright_cyan]1. Resolution & Low-Key Discipline:[/bold bright_cyan]\n"
+            "• Optimal base training resolution: [bold bright_yellow]1024x1024[/bold bright_yellow].\n"
+            "• Weak or washed-out sources must be pushed into [bold bright_yellow]low-key[/bold bright_yellow] lighting "
+            "during dataset prep instead of feeding flat/milky highlights.\n\n"
+            "[bold bright_cyan]2. Working Corridor (MOSS-Image):[/bold bright_cyan]\n"
+            "• Sweet-spot learning rate: [bold bright_yellow]LR 2e-4[/bold bright_yellow] up to [bold bright_yellow]2000 steps[/bold bright_yellow].\n"
+            "• Always track Loss in [bold bright_yellow]MONITOR.py[/bold bright_yellow] — MOSS exhibits stochastic loss variance "
+            "(identical configs can spike on one run and train smoothly on another).\n\n"
+            "[bold bright_cyan]3. SVD Rank Capacity Findings:[/bold bright_cyan]\n"
+            "• [bold bright_yellow]FLUX.3 Klein[/bold bright_yellow]: effective ceiling ~28–32 active singular vectors.\n"
+            "• [bold bright_yellow]MOSS-Image[/bold bright_yellow]: utilizes all [bold bright_yellow]128/128[/bold bright_yellow] vectors at Rank 128 "
+            "(vs. ~200 active ceiling at Rank 512).\n\n"
+            "[bold bright_cyan]4. Universal LoRA, Quantization & Offload:[/bold bright_cyan]\n"
+            "• [bold bright_yellow]LoRA + quantization + offloading[/bold bright_yellow] added to [bold bright_yellow]all existing models[/bold bright_yellow] — "
+            "even architectures under [bold bright_yellow]10B parameters[/bold bright_yellow].\n"
+            "• Ready for low-RAM / low-VRAM setups and laptop training.\n\n"
+            "[bold bright_cyan]5. System, Bus & Hardware Control:[/bold bright_cyan]\n"
+            "[bold bright_white]To hit the training speeds shown in my GitHub metrics and all my proofs, you must perform these actions:[/bold bright_white]\n"
+            "• [bold bright_yellow]PCIe Bus[/bold bright_yellow]: disable bus sleep / link-state power saving.\n"
+            "• [bold bright_yellow]NVIDIA Inspector[/bold bright_yellow]: force-disable [bold bright_yellow]PState 2[/bold bright_yellow] (Force P2 State = Off).\n"
+            "• [bold bright_yellow]Process Lasso[/bold bright_yellow]: pin every process to dedicated cores so nothing wanders freely across the system (mandatory for daily-driver PCs & mid-range rigs).\n"
+            "• [bold bright_yellow]Core Unlocking (recommended)[/bold bright_yellow]: our rewritten [bold bright_yellow]memory module[/bold bright_yellow] pushes past locked cores even on 4090/5090, yet unlocking them still yields better results. This is [bold bright_white]neither overclocking nor undervolting[/bold bright_white] - just lifting artificial limits on hardware you paid for.",
+            title="[bold bright_cyan] RESEARCH & NEW PARAMETERS [/bold bright_cyan]",
+            box=box.ROUNDED,
+            border_style="bright_cyan",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Page 2/3] Press Enter for next (or 0 to return)", default="").strip()
+    if nav == "0":
+        return
 
-    # 2. SVD HEALTH MONITOR
+    clear_screen()
+    print_header()
+    
+    
+
+    # 3. SVD HEALTH MONITOR
     console.print(
         Panel(
             "[bold white]Principle:[/bold white] LoRA stores weight updates in two low-rank matrices (Delta W = B * A). "
@@ -969,7 +1012,7 @@ def show_info():
     )
     
     
-    nav = Prompt.ask("\n[Page 2/3] Press Enter for next (or 0 to return)", default="").strip()
+    nav = Prompt.ask("\n[Page 3/4] Press Enter for next (or 0 to return)", default="").strip()
     if nav == "0":
         return
 
@@ -977,7 +1020,7 @@ def show_info():
     print_header()
     
 
-    # 3. DATASET PREP & SIZING
+    # 4. DATASET PREP & SIZING
     console.print(
         Panel(
             "[bold white]Quality (No Sugarcoating):[/bold white]\n"
@@ -1002,7 +1045,7 @@ def show_info():
     )
     
     
-    nav = Prompt.ask("\n[Page 3/4] Press Enter for next (or 0 to return)", default="").strip()
+    nav = Prompt.ask("\n[Page 4/5] Press Enter for next (or 0 to return)", default="").strip()
     if nav == "0":
         return
 
@@ -1010,7 +1053,7 @@ def show_info():
     print_header()
     
 
-    # 4. VIKING ENGINE INNOVATIONS (1-YEAR CHANGELOG)
+    # 5. VIKING ENGINE INNOVATIONS (1-YEAR CHANGELOG)
     innov_table = Table(box=box.SIMPLE_HEAD, expand=True)
     innov_table.add_column("COMPONENT", style="bold white", ratio=1)
     innov_table.add_column("WHAT WAS REWRITTEN & WHY IT MATTERS", style="dim white", ratio=3)
@@ -1046,7 +1089,7 @@ def show_info():
     )
     
     
-    nav = Prompt.ask("\n[Page 4/5] Press Enter for next (or 0 to return)", default="").strip()
+    nav = Prompt.ask("\n[Page 5/6] Press Enter for next (or 0 to return)", default="").strip()
     if nav == "0":
         return
 
@@ -1054,7 +1097,7 @@ def show_info():
     print_header()
     
 
-    # 5. LINKS & PROOF
+    # 6. LINKS & PROOF
     console.print(
         Panel(
             "[bold white]GitHub (Toolkit & Code):[/bold white]    https://github.com/OrakulStudio\n"

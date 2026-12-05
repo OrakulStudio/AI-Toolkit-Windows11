@@ -923,7 +923,7 @@ def show_info():
     # 1. ЖЁСТКОЕ ПРАВИЛО
     console.print(
         Panel(
-            "[bold bright_white]НЕ ТРОГАЙ БАЗОВЫЕ КОНСТАНТЫ СВОИМИ ГРЯЗНЫМИ РУКАМИ.[/bold bright_white]\n\n"
+            "[bold bright_white]НЕ ТРОГАЙ БАЗОВЫЕ КОНСТАНТЫ.[/bold bright_white]\n\n"
             "Оставляй [bold bright_yellow]linear_alpha = 64[/bold bright_yellow], "
             "[bold bright_yellow]conv = 32[/bold bright_yellow], "
             "[bold bright_yellow]conv_alpha = 64[/bold bright_yellow] и автопилот динамической альфы без изменений.\n"
@@ -946,9 +946,51 @@ def show_info():
     clear_screen()
     print_header()
     
-    
+   
 
-    # 2. SVD HEALTH MONITOR
+    # 2. ИССЛЕДОВАНИЯ И НОВЫЕ ПАРАМЕТРЫ
+    console.print(
+        Panel(
+            "[bold bright_white]Практические выводы по тестам обучения и SVD-замерам:[/bold bright_white]\n\n"
+            "[bold bright_cyan]1. Разрешение и низкий ключ:[/bold bright_cyan]\n"
+            "• Рабочее разрешение базы: [bold bright_yellow]1024x1024[/bold bright_yellow].\n"
+            "• Слабые или белёсые исходники при подготовке датасета уводим в [bold bright_yellow]низкий ключ (low-key)[/bold bright_yellow], "
+            "чтобы не плодить мутные пересветы.\n\n"
+            "[bold bright_cyan]2. Рабочий коридор (MOSS-Image):[/bold bright_cyan]\n"
+            "• Оптимальный старт: [bold bright_yellow]LR 2e-4[/bold bright_yellow] до [bold bright_yellow]2000 шагов[/bold bright_yellow].\n"
+            "• Обязательный контроль Loss в [bold bright_yellow]MONITOR.py[/bold bright_yellow] — у MOSS стохастический разброс кривой "
+            "(один и тот же конфиг может дать скачок лосса или лечь ровно при перезапуске).\n\n"
+            "[bold bright_cyan]3. Потолок ёмкости по SVD:[/bold bright_cyan]\n"
+            "• [bold bright_yellow]FLUX.3 Klein[/bold bright_yellow]: реальный потолок ~28–32 рабочих вектора.\n"
+            "• [bold bright_yellow]MOSS-Image[/bold bright_yellow]: на ранге 128 задействует все [bold bright_yellow]128/128[/bold bright_yellow] векторов "
+            "(против потолка ~200 активных векторов на 512-м ранге).\n\n"
+            "[bold bright_cyan]4. Универсальная LoRA, квантование и оффлоад:[/bold bright_cyan]\n"
+            "• [bold bright_yellow]LoRA + квантование + оффлоад (offloading)[/bold bright_yellow] добавлены ко [bold bright_yellow]всем существующим моделям[/bold bright_yellow] — "
+            "даже к тем, где меньше [bold bright_yellow]10B параметров[/bold bright_yellow].\n"
+            "• Можно спокойно обучать на ноутбуках и при дефиците памяти.\n\n"
+            "[bold bright_cyan]5. Система, шина и контроль железа:[/bold bright_cyan]\n"
+            "[bold bright_white]Для достижения той скорости обучения, которая есть в моих метриках на GitHub и во всех пруфах, выполни эти действия:[/bold bright_white]\n"
+            "• [bold bright_yellow]Шина PCIe[/bold bright_yellow]: запретить засыпание шины в настройках электропитания.\n"
+            "• [bold bright_yellow]NVIDIA Inspector[/bold bright_yellow]: принудительно отключить [bold bright_yellow]PState 2[/bold bright_yellow] (Force P2 State = Off).\n"
+            "• [bold bright_yellow]Process Lasso[/bold bright_yellow]: жёстко рассадить все процессы по своим ядрам, чтобы никто свободно не гулял по системе (обязательно для рабочего ПК и среднего железа).\n"
+            "• [bold bright_yellow]Разблокировка ядер (рекомендовано)[/bold bright_yellow]: переписанный [bold bright_yellow]memory module[/bold bright_yellow] прошибает даже заблокированные ядра на 4090/5090, но снятие блока всё равно даёт лучший результат. Это [bold bright_white]не разгон и не андервольтинг[/bold bright_white] - лишь снятие ограничений возможностей железа, за которое ты заплатил.",
+            title="[bold bright_cyan] ИССЛЕДОВАНИЯ И НОВЫЕ ПАРАМЕТРЫ [/bold bright_cyan]",
+            box=box.ROUNDED,
+            border_style="bright_cyan",
+            padding=(1, 2),
+        )
+    )
+    
+    
+    nav = Prompt.ask("\n[Страница 2/3] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    if nav == "0":
+        return
+    
+    clear_screen()
+    print_header()
+       
+
+    # 3. SVD HEALTH MONITOR
     console.print(
         Panel(
             "[bold white]Принцип работы:[/bold white] LoRA хранит поправки к весам в двух матрицах (Delta W = B * A). "
@@ -978,7 +1020,7 @@ def show_info():
     )
     
     
-    nav = Prompt.ask("\n[Страница 2/3] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    nav = Prompt.ask("\n[Страница 3/4] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
     if nav == "0":
         return
     
@@ -987,7 +1029,7 @@ def show_info():
 
 
 
-    # 3. ПОДГОТОВКА И РАЗМЕР ДАТАСЕТА
+    # 4. ПОДГОТОВКА И РАЗМЕР ДАТАСЕТА
     console.print(
         Panel(
             "[bold white]Качество (без сюсюканий):[/bold white]\n"
@@ -1011,7 +1053,7 @@ def show_info():
     )
     
     
-    nav = Prompt.ask("\n[Страница 3/4] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    nav = Prompt.ask("\n[Страница 4/5] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
     if nav == "0":
         return
     
@@ -1020,7 +1062,7 @@ def show_info():
     
     
 
-    # 4. НОВОВВЕДЕНИЯ VIKING ENGINE (ВЫЖИМКА ЗА ГОД)
+    # 5. НОВОВВЕДЕНИЯ VIKING ENGINE (ВЫЖИМКА ЗА ГОД)
     innov_table = Table(box=box.SIMPLE_HEAD, expand=True)
     innov_table.add_column("КОМПОНЕНТ", style="bold white", ratio=1)
     innov_table.add_column("ЧТО ПЕРЕПИСАНО И ЗАЧЕМ", style="dim white", ratio=3)
@@ -1057,7 +1099,7 @@ def show_info():
     
     
     
-    nav = Prompt.ask("\n[Страница 4/5] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
+    nav = Prompt.ask("\n[Страница 5/6] Нажми Enter — дальше (или 0 — в меню)", default="").strip()
     if nav == "0":
         return
     
@@ -1065,7 +1107,7 @@ def show_info():
     print_header()
     
 
-    # 5. ССЫЛКИ И ПРУФЫ
+    # 6. ССЫЛКИ И ПРУФЫ
     console.print(
         Panel(
             "[bold white]GitHub (тулкит и код):[/bold white]      https://github.com/OrakulStudio\n"
