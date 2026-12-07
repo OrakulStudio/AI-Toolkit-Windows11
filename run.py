@@ -20,7 +20,7 @@ def _maybe_trigger_en_hub() -> bool:
     has_hub_flag = any(a in ("--hub", "--en") for a in raw_args)
     non_flag_args = [a for a in raw_args if not a.startswith("-")]
 
-    # английский хаб при вызове `run.py` без конфига или по явному ключу `--hub` / `--en`
+    #  английский хаб при вызове `run.py` без конфига или по явному ключу `--hub` / `--en`
     if not has_hub_flag and non_flag_args:
         return False
 
