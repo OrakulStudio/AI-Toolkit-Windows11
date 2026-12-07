@@ -7,6 +7,46 @@ from dotenv import load_dotenv
 # Load the .env file if it exists
 load_dotenv()
 
+import subprocess
+
+HUB_EN_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viking_train_hub_en.py")
+
+
+def _maybe_trigger_en_hub() -> bool:
+    if os.environ.get("VIKING_HUB_SPAWNED") == "1":
+        return False
+
+    raw_args = sys.argv[1:]
+    has_hub_flag = any(a in ("--hub", "--en") for a in raw_args)
+    non_flag_args = [a for a in raw_args if not a.startswith("-")]
+
+    # английский хаб при вызове `run.py` без конфига или по явному ключу `--hub` / `--en`
+    if not has_hub_flag and non_flag_args:
+        return False
+
+    if not os.path.exists(HUB_EN_SCRIPT):
+        print(f"[!] Hub script not found: {HUB_EN_SCRIPT}")
+        return False
+
+    env = os.environ.copy()
+    env["VIKING_HUB_SPAWNED"] = "1"
+    env.setdefault("PYTHONUTF8", "1")
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+
+    creationflags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
+    subprocess.Popen(
+        [sys.executable, HUB_EN_SCRIPT],
+        cwd=os.path.dirname(os.path.abspath(__file__)),
+        env=env,
+        creationflags=creationflags,
+    )
+    return True
+
+
+if _maybe_trigger_en_hub():
+    sys.exit(0)
+
+
 sys.path.insert(0, os.getcwd())
 # must come before ANY torch or fastai imports
 # import toolkit.cuda_malloc
