@@ -17,6 +17,28 @@
 > ```
 
 
+## Benchmarks 11.12.2026 (RTX 4090 / Windows / Native BF16)
+
+Profiled via **NVIDIA Nsight Systems 2026.3.1** (`cuda, nvtx`, `10 kHz` GPU metrics) on **RTX 4090 (24 GB)** + **i9-13900K** + **128 GB RAM**. Zero offloading, zero quantization.
+
+### 1. MOSS-Image (`Rank 128`, Native BF16)
+
+| Metric | Value | Notes |
+| :--- | :--- | :--- |
+| **Step Time (Steady State)** | `~2.1–2.3 s/step` | `~0.6 s` forward + `~1.5 s` backward & optimizer step |
+| **CUDA Time Split** | `90.5%` Kernels / `9.5%` Memory | PCIe transfers stop after model load (`~75s`) |
+| **Top Attention / GEMM Kernels** | `fmha_cutlassB_bf16` (`19.1%`) / `ampere_bf16_gemm` (`9.9%`) | Native BF16 compute without quantization fallback |
+| **VRAM Behavior** | Flat plateau within `23.6 GiB` | No leaks, no active `SysMem` paging during steps |
+
+👉 **[Folder Proof (Nsight Systems Screenshots, CSV Telemetry & Training Log)](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/tree/main/logs/Proof-Moss-11.12.2026)**
+
+| | | |
+|---|---|---|
+Nsight Systems Screenshots
+![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss3.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss5.png) |
+
+
+
 > [!TIP]
 >
 > <details>
