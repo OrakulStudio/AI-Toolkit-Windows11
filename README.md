@@ -96,7 +96,7 @@ Standard optimizers update every scalar weight in isolation, unaware of layer de
 
 3. **Dynamic Rank Gating (2D & 4D):** Automatically detects the rank axis in `linear` (`ndim == 2`) and `conv` (`ndim == 4`) matrices, evaluates gradient energy per rank channel, and softly suppresses noisy directions while amplifying meaningful ones.
 
-4. **Pure BF16 + Stochastic Rounding (`copy_stochastic`):** Internal state buffers (`exp_avg`, `exp_avg_sq`, `prev_grad_dir`) are stored in `bfloat16` to save VRAM, step calculations run in `float32`, and writing updates back to `bf16` weights uses stochastic rounding from `optimizer_utils.py` — ensuring micro-updates never vanish regardless of `lr` or rank.
+4. **Pure BF16 + Stochastic Rounding (`copy_stochastic`):** Internal state buffers (`exp_avg`, `exp_avg_sq`, `prev_grad_dir`) are stored in `bfloat16` to save VRAM, step calculations run in `float32`, and writing updates back to `bf16` weights uses stochastic rounding from `optimizer_utils.py` - ensuring micro-updates never vanish regardless of `lr` or rank.
 
 ## Repository Change Map
 
