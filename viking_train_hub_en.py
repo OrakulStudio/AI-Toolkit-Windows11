@@ -12,11 +12,65 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
 
+ORAKUL_ONLY_KEYS = ("brain_path", "meta_train", "meta_lr", "svd_interval", "rank_gating")
+
+
+def setup_optimizer_block(cfg: dict, template_path: str = "") -> dict:
+    proc = cfg["config"]["process"][0]
+    train_cfg = proc.setdefault("train", {})
+    opt_params = train_cfg.setdefault("optimizer_params", {})
+    model_cfg = proc.get("model", {})
+
+    arch = model_cfg.get("arch") or Path(template_path).stem.lower() or "default"
+
+    print("\nOptimizer:")
+    print("  1. Orakul (strategy + bf16)")
+    print("  2. AdamW8bit (standard, no brain)")
+    choice = input("Choice [1]: ").strip() or "1"
+
+    if choice == "1":
+        train_cfg["optimizer"] = "orakul"
+
+        brain_dir = Path("viking_train") / "brains" / arch
+        brain_dir.mkdir(parents=True, exist_ok=True)
+
+        brains = sorted(brain_dir.glob("*.safetensors"))
+        if brains:
+            print(f"\nStrategies for [{arch}]:")
+            for idx, f in enumerate(brains, 1):
+                print(f"  {idx}. {f.name}")
+            print("  0. Create a new strategy file")
+            b_sel = input("Select strategy [1]: ").strip() or "1"
+            if b_sel == "0":
+                new_name = input("File name (without .safetensors): ").strip() or "orakul_meta_v1"
+                brain_file = brain_dir / f"{new_name}.safetensors"
+            else:
+                brain_file = brains[int(b_sel) - 1]
+        else:
+            brain_file = brain_dir / "orakul_meta_v1.safetensors"
+            print(f"\nCreated folder: {brain_dir}")
+            print(f"Strategy file: {brain_file.name}")
+
+        meta_ans = input("Train brain in this run? [y/n] (Enter = n): ").strip().lower()
+        opt_params["brain_path"] = brain_file.as_posix()
+        opt_params["meta_train"] = meta_ans in ("y", "yes", "1", "true")
+    else:
+        train_cfg["optimizer"] = "adamw8bit"
+        for key in ORAKUL_ONLY_KEYS:
+            opt_params.pop(key, None)
+            train_cfg.pop(key, None)
+
+    return cfg
+
+
+
 console = Console()
 
 BASE_DIR = Path(__file__).resolve().parent
 TRAIN_DIR = BASE_DIR / "viking_train"
 TEMPLATE_DIR = TRAIN_DIR / "templates"
+BRAINS_DIR = TRAIN_DIR / "brains"
+DEFAULT_BRAIN_REL = "viking_train/brains/orakul_meta_v1.safetensors"
 LAST_CONFIG_FILE = TRAIN_DIR / "last_config.txt"
 TRAIN_RUNNER_SCRIPT = BASE_DIR / "run.py"
 BORDER_STYLE = "bright_black"
@@ -30,6 +84,9 @@ def _build_template_yaml(
     linear: int = 128,
     alpha: int = 64,
     lr: float = 0.0002,
+    optimizer: str = "adamw8bit",
+    meta_controller_path: str = DEFAULT_BRAIN_REL,
+    meta_train: bool = True,
     steps: int = 2000,
     resolution: int = 1024,
     num_frames: int = 1,
@@ -142,6 +199,22 @@ def _build_template_yaml(
         },
         "meta": {"name": name, "version": "1.0"},
     }
+    
+    train = data["config"]["process"][0]["train"]
+    opt_params = train.setdefault("optimizer_params", {})
+    opt_name = str(train.get("optimizer", "")).lower()
+
+    if "orakul" not in opt_name:
+        for k in ("brain_path", "meta_train", "meta_lr", "svd_interval", "rank_gating"):
+            opt_params.pop(k, None)
+    else:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        brain_dir = os.path.join(base_dir, "viking_train", "brains", arch)
+        os.makedirs(brain_dir, exist_ok=True)
+        old_path = opt_params.get("brain_path") or "orakul_meta_v1.safetensors"
+        brain_filename = os.path.basename(old_path)
+        opt_params["brain_path"] = f"viking_train/brains/{arch}/{brain_filename}"
+
     return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
 
 
@@ -238,6 +311,7 @@ def load_last_config() -> Path | None:
 def ensure_dirs_and_templates():
     TRAIN_DIR.mkdir(parents=True, exist_ok=True)
     TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
+    BRAINS_DIR.mkdir(parents=True, exist_ok=True)
 
     readme = TEMPLATE_DIR / "DO_NOT_TOUCH_TEMPLATES.txt"
     if not readme.exists():
@@ -288,6 +362,7 @@ def build_session_state(tpl_path: Path) -> dict:
     save = proc.get("save") or cfg.get("save") or {}
     ds = (proc.get("datasets") or [{}])[0] or {}
     train = proc.get("train") or {}
+    opt_params = train.get("optimizer_params") or {}
     model = proc.get("model") or cfg.get("model") or {}
 
     res_list = ds.get("resolution") or [1024]
@@ -315,6 +390,12 @@ def build_session_state(tpl_path: Path) -> dict:
         "steps": _safe_int(train.get("steps"), 2000),
         "train_text_encoder": bool(train.get("train_text_encoder", False)),
         "optimizer": str(train.get("optimizer") or "adamw8bit"),
+        "meta_controller_path": str(
+            opt_params.get("brain_path")
+            or opt_params.get("meta_controller_path")
+            or f"viking_train/brains/{model.get('arch') or 'unknown'}/orakul_meta_v1.safetensors"
+        ),
+        "meta_train": bool(opt_params.get("meta_train", True)),
         "unload_text_encoder": bool(train.get("unload_text_encoder", True)),
         "lr": _safe_float(train.get("lr"), 0.0002),
         "quantize": bool(model.get("quantize", True)),
@@ -365,6 +446,32 @@ def apply_state_to_yaml(state: dict) -> Path:
     train["optimizer"] = state["optimizer"]
     train["unload_text_encoder"] = bool(state["unload_text_encoder"])
     train["lr"] = float(state["lr"])
+
+    opt_params = dict(train.get("optimizer_params") or {})
+    if "orakul" in str(state["optimizer"]).lower():
+        arch_dir = BRAINS_DIR / state["arch"]
+        arch_dir.mkdir(parents=True, exist_ok=True)
+        brain_name = Path(state["meta_controller_path"]).name or "orakul_meta_v1.safetensors"
+        rel_brain = f"viking_train/brains/{state['arch']}/{brain_name}"
+        state["meta_controller_path"] = rel_brain
+        opt_params["meta_controller_path"] = rel_brain
+        opt_params["meta_train"] = bool(state["meta_train"])
+        opt_params.setdefault("meta_warmup_steps", 100)
+        opt_params.setdefault("meta_save_every", 250)
+        opt_params.pop("brain_path", None)
+    else:
+        for k in (
+            "brain_path",
+            "meta_controller_path",
+            "meta_train",
+            "meta_lr",
+            "svd_interval",
+            "rank_gating",
+            "meta_warmup_steps",
+            "meta_save_every",
+        ):
+            opt_params.pop(k, None)
+    train["optimizer_params"] = opt_params
 
     model = proc.setdefault("model", {})
     if "model" in cfg and isinstance(cfg["model"], dict):
@@ -449,8 +556,8 @@ def quick_wizard(state: dict):
         "Enter a positive integer (> 0) — no defaults.",
     )
 
-    console.print(
-        "[dim][8] Optimizer: [1] adamw8bit | [2] adam8bit | [3] adafactor | [4] automagic | [5] prodigy_8bit | custom[/dim]"
+    console.print(        
+        "[dim][8] Optimizer: [1] adamw8bit | [2] adam8bit | [3] adafactor | [4] automagic | [5] prodigy_8bit | [6] orakul | custom[/dim]"
     )
     opt_map = {
         "1": "adamw8bit",
@@ -458,12 +565,32 @@ def quick_wizard(state: dict):
         "3": "adafactor",
         "4": "automagic",
         "5": "prodigy_8bit",
+        "6": "orakul",
     }
     raw_opt = Prompt.ask("    Optimizer", default=state["optimizer"]).strip()
     if raw_opt in opt_map:
         state["optimizer"] = opt_map[raw_opt]
     elif raw_opt:
         state["optimizer"] = raw_opt
+
+    if "orakul" in str(state["optimizer"]).lower():
+        arch_dir = BRAINS_DIR / state["arch"]
+        arch_dir.mkdir(parents=True, exist_ok=True)
+        cur_name = Path(state["meta_controller_path"]).name or "orakul_meta_v1.safetensors"
+        default_brain = f"viking_train/brains/{state['arch']}/{cur_name}"
+        raw_mc = Prompt.ask(
+            f"    Brain strategy path [{state['arch']}]",
+            default=default_brain,
+        ).strip()
+        if raw_mc:
+            state["meta_controller_path"] = clean_dropped_path(raw_mc)
+        else:
+            state["meta_controller_path"] = default_brain
+        raw_mt = Prompt.ask(
+            "    Train brain in this run (meta_train) (y/n)",
+            default="y" if state["meta_train"] else "n",
+        ).strip()
+        state["meta_train"] = parse_bool(raw_mt, state["meta_train"])
 
     raw_lr = Prompt.ask("[10] Learning rate", default=str(state["lr"])).strip()
     try:
@@ -620,13 +747,22 @@ def edit_params_menu(state: dict):
             if v.isdigit():
                 state["steps"] = int(v)
         elif idx == 8:
-            console.print("[dim][1] adamw8bit | [2] adam8bit | [3] adafactor | [4] automagic | [5] prodigy_8bit | custom[/dim]")
-            opt_map = {"1": "adamw8bit", "2": "adam8bit", "3": "adafactor", "4": "automagic", "5": "prodigy_8bit"}
-            v = Prompt.ask("New optimizer", default=state["optimizer"]).strip()
+            console.print("[dim][1] adamw8bit | [2] adam8bit | [3] adafactor | [4] automagic | [5] prodigy_8bit | [6] orakul | custom[/dim]")
+            opt_map = {"1": "adamw8bit", "2": "adam8bit", "3": "adafactor", "4": "automagic", "5": "prodigy_8bit", "6": "orakul"}
+            v = Prompt.ask("Optimizer", default=state["optimizer"]).strip()
             if v in opt_map:
                 state["optimizer"] = opt_map[v]
             elif v:
                 state["optimizer"] = v
+            if "orakul" in str(state["optimizer"]).lower():
+                arch_dir = BRAINS_DIR / state["arch"]
+                arch_dir.mkdir(parents=True, exist_ok=True)
+                cur_name = Path(state["meta_controller_path"]).name or "orakul_meta_v1.safetensors"
+                default_brain = f"viking_train/brains/{state['arch']}/{cur_name}"
+                mc = Prompt.ask(f"Brain strategy path [{state['arch']}]", default=default_brain).strip()
+                state["meta_controller_path"] = clean_dropped_path(mc) if mc else default_brain
+                mt = Prompt.ask("Train brain in this run (meta_train) (y/n)", default="y" if state["meta_train"] else "n")
+                state["meta_train"] = parse_bool(mt, state["meta_train"])
         elif idx == 9:
             v = Prompt.ask("unload_text_encoder (y/n)", default="y" if state["unload_text_encoder"] else "n")
             state["unload_text_encoder"] = parse_bool(v, state["unload_text_encoder"])
@@ -964,7 +1100,11 @@ def show_info():
             "• [bold bright_yellow]PCIe Bus[/bold bright_yellow]: disable bus sleep / link-state power saving.\n"
             "• [bold bright_yellow]NVIDIA Inspector[/bold bright_yellow]: force-disable [bold bright_yellow]PState 2[/bold bright_yellow] (Force P2 State = Off).\n"
             "• [bold bright_yellow]Process Lasso[/bold bright_yellow]: pin every process to dedicated cores so nothing wanders freely across the system (mandatory for daily-driver PCs & mid-range rigs).\n"
-            "• [bold bright_yellow]Core Unlocking (recommended)[/bold bright_yellow]: our rewritten [bold bright_yellow]memory module[/bold bright_yellow] pushes past locked cores even on 4090/5090, yet unlocking them still yields better results. This is [bold bright_white]neither overclocking nor undervolting[/bold bright_white] - just lifting artificial limits on hardware you paid for.",
+            "• [bold bright_yellow]Core Unlocking (recommended)[/bold bright_yellow]: our rewritten [bold bright_yellow]memory module[/bold bright_yellow] pushes past locked cores even on 4090/5090, yet unlocking them still yields better results. This is [bold bright_white]neither overclocking nor undervolting[/bold bright_white] - just lifting artificial limits on hardware you paid for.\n\n"
+            "[bold bright_cyan]6. Orakul Optimizer & Strategy Cartridge ('Brain'):[/bold bright_cyan]\n"
+            "• [bold bright_yellow]Cartridge is optional[/bold bright_yellow]: if you don't want to train or attach a 'brain', run [bold bright_yellow]Orakul[/bold bright_yellow] with no strategy map at all — it will work from scratch using the full optimizer geometry.\n"
+            "• [bold bright_yellow]Why use a strategy map[/bold bright_yellow]: with an attached cartridge ([bold bright_white]meta_train: false[/bold bright_white]), your next run isn't blind guesswork at the start — the optimizer immediately follows proven convergence dynamics from past runs. Enabling [bold bright_white]meta_train: true[/bold bright_white] records new experience into the cartridge file.\n"
+            "• [bold bright_yellow]The cartridge does NOT memorize images[/bold bright_yellow]: it never stores lighting, styles, colors, or faces from previous datasets. A 'training strategy' is pure gradient behavior math (suppressing noise spikes and balancing rank dynamics).",
             title="[bold bright_cyan] RESEARCH & NEW PARAMETERS [/bold bright_cyan]",
             box=box.ROUNDED,
             border_style="bright_cyan",

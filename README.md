@@ -17,26 +17,182 @@
 > ```
 
 
-## Benchmarks 11.12.2026 (RTX 4090 / Windows / Native BF16)
+# OrakulTransformerOptimizer (14.12.2026)
 
-Profiled via **NVIDIA Nsight Systems 2026.3.1** (`cuda, nvtx`, `10 kHz` GPU metrics) on **RTX 4090 (24 GB)** + **i9-13900K** + **128 GB RAM**. Zero offloading, zero quantization.
+I created a custom optimizer, **OrakulTransformerOptimizer**. Unlike standard optimizers, it works in tandem with a trainable **Training Strategy Cartridge**.
 
-### 1. MOSS-Image (`Rank 128`, Native BF16)
+## The Problem with Standard Optimizers
 
-| Metric | Value | Notes |
+Standard optimizers like `AdamW`, `AdamW8bit`, or `Adafactor` behave like blind kittens on every run. Whenever you start training a new LoRA, they start completely from scratch, blindly feeling their way through random noise, and immediately forget everything once training finishes. Every next run starts blind all over again.
+
+## How Orakul Works
+
+The optimizer itself is not trainable - it is a fast computation engine running in `bf16`. What actually trains is the **Training Strategy Cartridge**, which is a compact neural network. While your LoRA trains, this neural network watches how layers and noise levels behave, memorizes the best weight-update trajectory for that specific model architecture, and saves the accumulated experience into a separate `safetensors` file. After the very first solid run, the cartridge is no longer blind. On future runs, it guides training along a proven trajectory from step one, and the strategy file itself can be shared with other toolkit users just like a regular LoRA.
+
+## How to Use It
+
+* **Step 1. Train the Cartridge.** Select `orakul` in the CLI hub or set `optimizer: orakul` - spelled with a `k` - and `meta_train: true` in your config. Run your LoRA training as usual. During the run, the cartridge studies the model architecture and saves the updated strategy to disk every 250 steps. The more successful runs completed on that model, the sharper its cartridge becomes.
+* **Step 2. Use a Trained Strategy.** Once the cartridge is trained, or when you load a ready-made strategy from someone else, switch `meta_train` to `false`. In this mode, the cartridge runs read-only: the strategy file is never overwritten, and the optimizer uses the saved experience for cleaner, more stable LoRA training.
+* **Step 3. Share Strategies with Other Users.** Since the entire strategy lives in a standalone `safetensors` file, any toolkit user can share their best strategy with others. Simply copy the file into the corresponding architecture folder, select it in the hub or set its path in `meta_controller_path`, and keep `meta_train: false` so you do not overwrite someone else's strategy.
+
+## Under the Hood
+
+The optimizer runs in pure `bfloat16` with stochastic rounding, so even microscopic weight updates at low learning rates or high ranks never round down to zero or blur fine details. The cartridge separately adjusts step size and momentum for early layers handling overall composition and deep layers handling fine textures based on the current noise level, while built-in rank gating suppresses noisy LoRA channels.
+
+
+## Folder Structure and Important Naming Rule
+
+The training hubs (`viking_train_hub_ru.py` and `viking_train_hub_en.py`) implement **automatic strategy isolation per model architecture**.
+
+For each of the 21 supported architectures in the toolkit, a dedicated subfolder is automatically created inside `viking_train/brains/`:
+
+```text
+viking_train/
+└── brains/
+    ├── zimage/
+    │   └── orakul_meta_v1.safetensors   <-- Strategy cartridge exclusively for Z-Image
+    ├── moss_image/
+    │   └── orakul_meta_v1.safetensors   <-- Strategy cartridge exclusively for MOSS-Image
+    ├── flux2/
+    │   └── orakul_meta_v1.safetensors   <-- Strategy cartridge exclusively for FLUX.2
+    └── ...
+```
+
+## Pre-Trained Strategy Cartridge for MOSS-Image (Ready to Use)
+
+You can download the optimizer package (`optimizer-orakul`), the **pre-trained Training Strategy Cartridge for `MOSS-Image`** (`orakul_meta_v1.safetensors`), and full training logs here: **[Orakul Optimizer, MOSS-Image Cartridge & Logs](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/tree/main/logs/optimizer-orakul)**
+The download archive already includes a ready-to-use `brains/` subfolder containing the trained `MOSS-Image` cartridge (`brains/moss_image/orakul_meta_v1.safetensors`), validated on a 3,000-step `r128` run. You do not need to train the strategy from scratch - you can use it immediately for your own `MOSS-Image` LoRA runs:
+
+1. **Copy the `brains` folder:** Copy the `brains` folder from the downloaded archive directly into your `viking_train/` directory (so the file sits at `viking_train/brains/moss_image/orakul_meta_v1.safetensors`).
+2. **Set `meta_train: false` in your `.yaml` config (Mandatory):** Because this cartridge is already trained, you **must manually set `meta_train: false`** in your YAML config before starting training. Leaving `meta_train: true` will overwrite the pre-trained strategy weights during your run:
+
+```yaml
+train:
+  dtype: bf16
+  optimizer: orakul
+  lr: 0.0002
+  optimizer_params:
+    weight_decay: 0.0001
+    meta_controller_path: viking_train/brains/moss_image/orakul_meta_v1.safetensors
+    meta_train: false  # <-- MANDATORY: keeps the pre-trained MOSS-Image cartridge frozen (read-only)
+```
+
+
+### Why Each Model Gets Its Own Folder:
+
+Every neural network has its own architecture, block count, learning rate sensitivity, and singular rank distribution (for instance, `FLUX.3 Klein`, `MOSS-Image`, and `Z-Image` behave completely differently). Mixing experience from different models into a single shared file would cause the strategy to confuse patterns. A dedicated folder per architecture ensures that each cartridge is tailored strictly to a specific model engine for maximum stability.
+
+> **CRITICAL RULE - DO NOT RENAME THE STRATEGY FILE:**
+>
+> Do not manually rename the cartridge file (`orakul_meta_v1.safetensors`) or alter the subfolder layout inside `viking_train/brains/<arch>/`. The training hub, YAML configs, and the `meta_controller_path` parameter are strictly bound to this exact filename and path. If you rename the file manually, the toolkit will lose track of the accumulated experience and initialize an empty cartridge from scratch.
+
+## Technical Architecture (How It Differs from AdamW / AdamW8bit)
+
+Standard optimizers update every scalar weight in isolation, unaware of layer depth, current noise levels, or adapter rank structure. `OrakulTransformerOptimizer` introduces four layers of contextual adaptation:
+
+1. **Cross-Layer Attention (`OrakulMetaController`):** A compact 3-layer Transformer Encoder analyzes statistics across all trainable layers simultaneously (gradient and weight norms, `g_norm / w_norm` ratios, trajectory cosine similarity, tensor dimensionality, and the current timestep) to dynamically balance step size (`lr_scale`) and momentum (`beta1_mod`) between early and late network blocks.
+
+2. **Timestep-Aware Modulation:** Via a sinusoidal `TimestepEmbedding`, the optimizer perceives the current noise level $t$ of the diffusion batch and separates update regimes for coarse composition/anatomy versus fine surface textures.
+
+3. **Dynamic Rank Gating (2D & 4D):** Automatically detects the rank axis in `linear` (`ndim == 2`) and `conv` (`ndim == 4`) matrices, evaluates gradient energy per rank channel, and softly suppresses noisy directions while amplifying meaningful ones.
+
+4. **Pure BF16 + Stochastic Rounding (`copy_stochastic`):** Internal state buffers (`exp_avg`, `exp_avg_sq`, `prev_grad_dir`) are stored in `bfloat16` to save VRAM, step calculations run in `float32`, and writing updates back to `bf16` weights uses stochastic rounding from `optimizer_utils.py` — ensuring micro-updates never vanish regardless of `lr` or rank.
+
+## Repository Change Map
+
+| File | Purpose & Changes Made | Status |
+| :--- | :--- | :---: |
+| `toolkit/optimizers/OrakulTransformerOptimizer.py` | Implements `TimestepEmbedding`, `OrakulMetaController`, and `OrakulTransformerOptimizer` with `copy_stochastic`, `stochastic_grad_accummulation` (`step_hook`), 2D/4D rank gating, and `state_dict()` serialization. | Added |
+| `toolkit/optimizer.py` | Registers `orakul` and `orakul_transformer` aliases in the `get_optimizer()` factory, forwarding `learning_rate` and `**optimizer_params`. | Modified |
+| `extensions_built_in/sd_trainer/SDTrainer.py` | Collects mean `timesteps` in `train_single_accumulation` (`self._accum_timesteps`) and passes them to `opt.set_timestep(mean_t)` right before `self.optimizer.step()` in `hook_train_loop` (isolated via `hasattr`, zero impact on other optimizers). | Modified |
+| `viking_train_hub_ru.py` & `viking_train_hub_en.py` | Integrates `[6] orakul` into the quick wizard and parameters menu, auto-creates architecture strategy folders `viking_train/brains/<arch>/`, manages `meta_controller_path` and `meta_train`, and strips `orakul`-specific keys when switching to standard optimizers. | Modified |
+
+## Usage in YAML Config (Enabling, Freezing Brain & Switching Off)
+
+### 1. How to Enable `OrakulTransformerOptimizer`
+
+If you use the CLI hub (`viking_train_hub_ru.py` or `viking_train_hub_en.py`), simply select **`[6] orakul`** in the Quick Wizard or Parameters Menu — it will configure the target folder and parameters automatically.
+
+If you edit your `.yaml` config manually, set `optimizer: orakul` (or `orakul_transformer` — **note the spelling with `k`, not `oracle`**) inside the `train:` block:
+
+```yaml
+train:
+  dtype: bf16
+  optimizer: orakul   # <-- exact name to enable (or "orakul_transformer")
+  lr: 0.0002
+  optimizer_params:
+    weight_decay: 0.0001
+    meta_controller_path: viking_train/brains/zimage/orakul_meta_v1.safetensors
+    meta_train: true  # <-- true = actively train/update the brain; false = freeze brain (inference only)
+    meta_warmup_steps: 100
+    meta_save_every: 250
+```
+
+### 2. How to Turn Off Brain Training (`meta_train: false`)
+
+By default, `meta_train` is set to `true` so the optimizer actively builds and updates the strategy cartridge. If you want to **stop training/modifying the brain** (for example, when using an already trained strategy cartridge or before switching configurations), you must explicitly set **`meta_train: false`** in your YAML config (or answer `n` to the *"Train brain in this run (meta_train)"* prompt in the CLI hub):
+
+```yaml
+  optimizer_params:
+    weight_decay: 0.0001
+    meta_controller_path: viking_train/brains/moss_image/orakul_meta_v1.safetensors
+    meta_train: false  # <-- MANDATORY: keeps the pre-trained MOSS-Image cartridge frozen (read-only)
+```
+
+### 3. How to Disable `orakul` Completely & Switch to Another Optimizer
+
+If you want to stop using `OrakulTransformerOptimizer` altogether and switch to a standard optimizer (such as `adamw8bit`, `adafactor`, `automagic`, `prodigy_8bit`, etc.):
+
+* **Via the CLI Hub (Recommended / Automatic):** Open the Quick Wizard or Parameters Menu (`[8] Optimizer`) and pick any other optimizer (`[1]`–`[5]`). The hub automatically disables `meta_train` and strips all `orakul`-specific keys (`meta_controller_path`, `meta_train`, `meta_warmup_steps`, `meta_save_every`, `brain_path`, `meta_lr`, `svd_interval`, `rank_gating`) from `optimizer_params` before saving the YAML.
+
+* **Manually in `.yaml`:** First ensure `meta_train: false` (or delete the `orakul` keys completely), change `optimizer:` to your chosen optimizer name, and leave only standard arguments in `optimizer_params:` (if you leave `meta_train` or `meta_controller_path` in the file while using `adamw8bit`, PyTorch/bitsandbytes will crash with an `unexpected keyword argument` error):
+
+```yaml
+train:
+  dtype: bf16
+  optimizer: adamw8bit   # <-- switched to another optimizer
+  lr: 0.0002
+  optimizer_params:
+    weight_decay: 0.0001 # <-- all orakul keys (meta_train, meta_controller_path, etc.) removed
+```
+
+## Status & Roadmap
+
+* [x] Core `OrakulTransformerOptimizer` implemented with `bf16` + `copy_stochastic` and `step_hook` gradient accumulation support.
+* [x] Registered in `toolkit/optimizer.py` with diffusion `timesteps` forwarding from `SDTrainer.py`.
+* [x] Per-architecture strategy cartridge isolation (`viking_train/brains/<arch>/`) implemented in `viking_train_hub_ru.py` and `viking_train_hub_en.py`.
+
+
+|Strategy Cartridge Proof - Viking Monitor & Terminal Telemetry (3,000 Steps)| | | 
 | :--- | :--- | :--- |
-| **Step Time (Steady State)** | `~2.1–2.3 s/step` | `~0.6 s` forward + `~1.5 s` backward & optimizer step |
-| **CUDA Time Split** | `90.5%` Kernels / `9.5%` Memory | PCIe transfers stop after model load (`~75s`) |
-| **Top Attention / GEMM Kernels** | `fmha_cutlassB_bf16` (`19.1%`) / `ampere_bf16_gemm` (`9.9%`) | Native BF16 compute without quantization fallback |
-| **VRAM Behavior** | Flat plateau within `23.6 GiB` | No leaks, no active `SysMem` paging during steps |
+|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/optimizer-orakul/opti-orakul1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/optimizer-orakul/opti-orakul2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/optimizer-orakul/opti-orakul3.png) |
 
-👉 **[Folder Proof (Nsight Systems Screenshots, CSV Telemetry & Training Log)](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/tree/main/logs/Proof-Moss-11.12.2026)**
 
-| | | |
-|---|---|---|
-Nsight Systems Screenshots
-![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss3.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss5.png) |
-
+> [!TIP]
+>
+> <details>
+> <summary> <b> Benchmarks 11.12.2026 (RTX 4090 / Windows / Native BF16)</b></summary> 
+>
+>Profiled via **NVIDIA Nsight Systems 2026.3.1** (`cuda, nvtx`, `10 kHz` GPU metrics) on **RTX 4090 (24 GB)** + **i9-13900K** + **128 GB RAM**. Zero offloading, zero quantization.
+>
+>### 1. MOSS-Image (`Rank 128`, Native BF16)
+>
+>| Metric | Value | Notes |
+>| :--- | :--- | :--- |
+>| **Step Time (Steady State)** | `~2.1–2.3 s/step` | `~0.6 s` forward + `~1.5 s` backward & optimizer step |
+>| **CUDA Time Split** | `90.5%` Kernels / `9.5%` Memory | PCIe transfers stop after model load (`~75s`) |
+>| **Top Attention / GEMM Kernels** | `fmha_cutlassB_bf16` (`19.1%`) / `ampere_bf16_gemm` (`9.9%`) | Native BF16 compute without quantization fallback |
+>| **VRAM Behavior** | Flat plateau within `23.6 GiB` | No leaks, no active `SysMem` paging during steps |
+>
+>👉 **[Folder Proof (Nsight Systems Screenshots, CSV Telemetry & Training Log)](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/tree/main/logs/Proof-Moss-11.12.2026)**
+>
+>| | | |
+>|---|---|---|
+>Nsight Systems Screenshots
+>![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss3.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/Proof-Moss-11.12.2026/moss5.png) |
+>
+>
+></details>
 
 
 > [!TIP]

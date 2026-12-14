@@ -1,5 +1,5 @@
 import torch
-
+import os
 
 def get_optimizer(
         params,
@@ -10,6 +10,11 @@ def get_optimizer(
     if optimizer_params is None:
         optimizer_params = {}
     lower_type = optimizer_type.lower()
+    if lower_type != "orakul":
+        optimizer_params = {
+            k: v for k, v in optimizer_params.items()
+            if k not in ("brain_path", "meta_train", "meta_lr", "svd_interval", "rank_gating")
+        }
     if lower_type.startswith("dadaptation"):
         # dadaptation optimizer does not use standard learning rate. 1 is the default value
         import dadaptation
@@ -97,6 +102,12 @@ def get_optimizer(
     elif lower_type == 'automagic':
         from toolkit.optimizers.automagic import Automagic
         optimizer = Automagic(params, lr=float(learning_rate), **optimizer_params)
+    elif lower_type in ('orakul', 'orakul_transformer'):
+        from toolkit.optimizers.OrakulTransformerOptimizer import OrakulTransformerOptimizer
+        brain_path = optimizer_params.get("brain_path")
+        if brain_path:
+            os.makedirs(os.path.dirname(os.path.abspath(brain_path)), exist_ok=True)
+        optimizer = OrakulTransformerOptimizer(params, lr=float(learning_rate), **optimizer_params)
     else:
         raise ValueError(f'Unknown optimizer type {optimizer_type}')
     return optimizer

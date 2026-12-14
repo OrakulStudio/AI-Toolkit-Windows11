@@ -1226,6 +1226,8 @@ class SDTrainer(BaseSDTrainProcess):
                     self.sd.text_encoder.to(self.sd.te_torch_dtype)
 
             noisy_latents, noise, timesteps, conditioned_prompts, imgs = self.process_general_training_batch(batch)
+            if hasattr(self, '_accum_timesteps'):
+                self._accum_timesteps.append(timesteps.detach().float().mean())
             if self.train_config.do_cfg or self.train_config.do_random_cfg:
                 # pick random negative prompts
                 if self.negative_prompt_pool is not None:
@@ -2034,6 +2036,9 @@ class SDTrainer(BaseSDTrainProcess):
                     # else:
                     self.accelerator.backward(loss)
 
+        if hasattr(self, '_accum_timesteps'):
+            self._accum_timesteps.append(timesteps.detach().float().mean())
+
         return loss.detach()
         # flush()
 
@@ -2043,6 +2048,7 @@ class SDTrainer(BaseSDTrainProcess):
         else:
             batch_list = [batch]
         total_loss = None
+        self._accum_timesteps = []
         self.optimizer.zero_grad()
         for batch in batch_list:
             if self.sd.is_multistage:
@@ -2077,6 +2083,15 @@ class SDTrainer(BaseSDTrainProcess):
                     self.accelerator.clip_grad_norm_(self.params, self.train_config.max_grad_norm)
             # only step if we are not accumulating
             with self.timer('optimizer_step'):
+                import torch
+                opt = getattr(self.optimizer, 'optimizer', self.optimizer)
+                if self._accum_timesteps:
+                    mean_t = torch.stack(self._accum_timesteps).mean()
+                    if hasattr(opt, 'set_timestep'):
+                        opt.set_timestep(mean_t)
+                if total_loss is not None and hasattr(opt, 'observe_loss'):
+                    opt.observe_loss(total_loss / max(len(batch_list), 1))
+
                 self.optimizer.step()
 
                 self.optimizer.zero_grad(set_to_none=True)
