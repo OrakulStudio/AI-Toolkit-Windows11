@@ -111,9 +111,9 @@ Standard optimizers update every scalar weight in isolation, unaware of layer de
 
 ### 1. How to Enable `OrakulTransformerOptimizer`
 
-If you use the CLI hub (`viking_train_hub_ru.py` or `viking_train_hub_en.py`), simply select **`[6] orakul`** in the Quick Wizard or Parameters Menu — it will configure the target folder and parameters automatically.
+If you use the CLI hub (`viking_train_hub_ru.py` or `viking_train_hub_en.py`), simply select **`[6] orakul`** in the Quick Wizard or Parameters Menu  it will configure the target folder and parameters automatically.
 
-If you edit your `.yaml` config manually, set `optimizer: orakul` (or `orakul_transformer` — **note the spelling with `k`, not `oracle`**) inside the `train:` block:
+If you edit your `.yaml` config manually, set `optimizer: orakul` (or `orakul_transformer` - **note the spelling with `k`, not `oracle`**) inside the `train:` block:
 
 ```yaml
 train:
