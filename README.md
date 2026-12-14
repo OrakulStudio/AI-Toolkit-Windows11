@@ -37,7 +37,7 @@ The optimizer itself is not trainable - it is a fast computation engine running 
 
 ## Under the Hood
 
-The optimizer runs in pure `bfloat16` with stochastic rounding, so even microscopic weight updates at low learning rates or high ranks never round down to zero or blur fine details. The cartridge separately adjusts step size and momentum for early layers handling overall composition and deep layers handling fine textures based on the current noise level, while built-in rank gating suppresses noisy LoRA channels.
+The optimizer runs in pure `bfloat16` with stochastic rounding, so even microscopic weight updates at low learning rates or high ranks never round down to zero or blur fine details. The cartridge separately adjusts step size and momentum for early layers handling overall composition and deep layers handling fine textures based on the current noise level, while  built-in rank gating suppresses noisy LoRA channels.
 
 
 ## Folder Structure and Important Naming Rule
