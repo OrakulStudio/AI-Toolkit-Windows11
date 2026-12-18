@@ -17,6 +17,16 @@
 > ```
 
 
+> [!IMPORTANT]
+> **UPDATE v3.0 (18.12.2026) - `OrakulStudio.exe` GUI Launcher!**  
+> No more black console windows. Launch **`OrakulStudio.exe`** directly from the project root for a clean desktop interface with instant **RU / EN** switching, full ANSI color output, smooth `tqdm` progress bars, and a built-in **Monitor (Logs)** button that auto-detects the latest `log_*.txt` file.  
+> *(Больше никаких чёрных консолей: запускайте **`OrakulStudio.exe`** из корня проекта - внутри переключение **RU / EN**, цветной терминал и кнопка **Монитор (Логи)** с автоподхватом свежего лога.)*
+>
+>|🇬🇧 Main Menu (EN)|🇷🇺 Main Menu (RU)|Training + Live Monitor| 
+>| :--- | :--- | :--- |
+>|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview3.png) |
+>
+
 # OrakulTransformerOptimizer (14.12.2026)
 
 I created a custom optimizer, **OrakulTransformerOptimizer**. Unlike standard optimizers, it works in tandem with a trainable **Training Strategy Cartridge**.

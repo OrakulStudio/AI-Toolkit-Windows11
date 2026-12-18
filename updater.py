@@ -132,7 +132,7 @@ def print_banner():
 
 def draw_whats_new():
     changelog = (
-        '[bold cyan]ℹ️ WHAT`S NEW (v2.2):[/bold cyan]\n\n'
+        '[bold cyan]ℹ️ WHAT`S NEW (v3.0):[/bold cyan]\n\n'
         '  [bold]— Python 3.12 Standard (venv_312) —[/bold]\n'
         '  Moved to Python 3.12 (`venv_312`). Remove old 3.10 venv if present '
         'and create `venv_312` via `uv`.\n\n'
@@ -147,7 +147,7 @@ def draw_whats_new():
             changelog,
             title='[bold yellow]⚡ AI-TOOLKIT (Viking Engine)[/bold yellow]',
             title_align='left',
-            subtitle='[bold cyan]Update: v2.2.0[/bold cyan]',
+            subtitle='[bold cyan]Update: v3.0.0[/bold cyan]',
             subtitle_align='right',
             border_style='cyan',
             expand=False,
