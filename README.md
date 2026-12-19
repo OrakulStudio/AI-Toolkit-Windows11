@@ -31,10 +31,10 @@
 >Simple one-click installation and model training powered by the custom **`OrakulStudio.exe`** launcher, a graphical interface (GUI), and the automated **`install.bat`** installer.
 >
 >### What's New
->* **Custom Launcher (`OrakulStudio.exe`)** — no need to open a terminal or type commands manually.
->* **Built-in GUI** — choose a template, adjust settings, save configs, and start training from a single window (supports both **RU** and **EN**).
->* **Smart Installer (`install.bat`)** — automatically sets up a clean Python 3.12 environment, installs PyTorch with CUDA 12.6, installs all dependencies, and verifies your GPU.
->* **Custom Model Cache Path (`HF_HOME`)** — during setup, the installer asks you once which folder and drive to store downloaded models on (so your `C:` drive stays clean). The path is saved to `.env` and always takes precedence over existing system environment variables.
+>* **Custom Launcher (`OrakulStudio.exe`)** - no need to open a terminal or type commands manually.
+>* **Built-in GUI** - choose a template, adjust settings, save configs, and start training from a single window (supports both **RU** and **EN**).
+>* **Smart Installer (`install.bat`)** - automatically sets up a clean Python 3.12 environment, installs PyTorch with CUDA 12.6, installs all dependencies, and verifies your GPU.
+>* **Custom Model Cache Path (`HF_HOME`)** - during setup, the installer asks you once which folder and drive to store downloaded models on (so your `C:` drive stays clean). The path is saved to `.env` and always takes precedence over existing system environment variables.
 >
 >---
 >
