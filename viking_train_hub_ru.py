@@ -1290,7 +1290,7 @@ def main():
         table.add_column("MODULE", style="bold white", ratio=2)
         table.add_column("DESCRIPTION", style="dim white", ratio=3)
 
-        table.add_row("1", "Выбор шаблона", f"Текущий: {current_state['template_path'].name} (всего {len(templates)})")
+        table.add_row("1", "Выбор шаблона", f"Список шаблонов (всего {len(templates)}), выбор модели")
         table.add_row("2", "Быстрая настройка", "Имя, датасет (drag&drop), размер, ранг, LR, квантование")
         table.add_row("3", "Все 17 параметров", f"Правка параметров ({current_state['name']}.yaml)")
         table.add_row("4", "Сохранить YAML", f"Записать viking_train/{current_state['name']}.yaml")

@@ -1280,7 +1280,7 @@ def main():
         table.add_column("MODULE", style="bold white", ratio=2)
         table.add_column("DESCRIPTION", style="dim white", ratio=3)
 
-        table.add_row("1", "Select Template", f"Current: {current_state['template_path'].name} ({len(templates)} total)")
+        table.add_row("1", "Select template", f"Template list ({len(templates)} total), select model")
         table.add_row("2", "Quick Setup", "Name, dataset drag&drop, size, rank, lr, quantize & offload")
         table.add_row("3", "Edit 17 Params", f"Fine-tune parameters ({current_state['name']}.yaml)")
         table.add_row("4", "Save YAML Only", f"Write viking_train/{current_state['name']}.yaml")
