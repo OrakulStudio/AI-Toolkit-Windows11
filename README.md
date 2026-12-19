@@ -26,6 +26,59 @@
 >| :--- | :--- | :--- |
 >|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview3.png) |
 >
+>## AI-Toolkit for Windows 11 (Orakul Studio Edition)
+>
+>Simple one-click installation and model training powered by the custom **`OrakulStudio.exe`** launcher, a graphical interface (GUI), and the automated **`install.bat`** installer.
+>
+>### What's New
+>* **Custom Launcher (`OrakulStudio.exe`)** — no need to open a terminal or type commands manually.
+>* **Built-in GUI** — choose a template, adjust settings, save configs, and start training from a single window (supports both **RU** and **EN**).
+>* **Smart Installer (`install.bat`)** — automatically sets up a clean Python 3.12 environment, installs PyTorch with CUDA 12.6, installs all dependencies, and verifies your GPU.
+>* **Custom Model Cache Path (`HF_HOME`)** — during setup, the installer asks you once which folder and drive to store downloaded models on (so your `C:` drive stays clean). The path is saved to `.env` and always takes precedence over existing system environment variables.
+>
+>---
+>
+>### Installation
+>
+>1. **Download the project**
+>   Open a terminal in your desired folder and run:
+>   ```cmd
+>   git clone https://github.com/OrakulStudio/AI-Toolkit-Windows11.git
+>   ```
+>   *(Or click the green **Code → Download ZIP** button on GitHub and extract the archive.)*
+>
+>2. **Run the installer**
+>   Open the `AI-Toolkit-Windows11` folder and **double-click `install.bat`**.
+>
+>3. **Wait for steps [1/5]–[3/5]**
+>   The script will automatically:
+>   * create a Python 3.12 virtual environment (`venv_312`);
+>   * download and install PyTorch CUDA 12.6;
+>   * install all required packages.
+>
+>4. **Choose your model cache folder**
+>   At step **`[4/5]`**, enter (or paste) the full path to a folder on a drive with plenty of free space and press **Enter**.  
+>   *(Example: `E:\AI_Cache` — if the folder does not exist yet, the installer will create it automatically.)*
+>
+>5. **Finish setup**
+>   Wait for the CUDA check at step **`[5/5]`**. Once you see **`[+] Setup completed!`**, press any key to close the window.
+>
+>---
+>
+>### Usage
+>
+>1. Inside `AI-Toolkit-Windows11`, **double-click `OrakulStudio.exe`**.
+>2. Select a template and adjust your parameters (you can switch between **RU / EN** in the top-right corner).
+>3. Click **Start Training** (**«СТАРТ ОБУЧЕНИЯ»**).
+>
+>### Fixes & Stability
+* **Cache override (`HF_HOME`):** `.env` now overrides existing Windows environment variables so downloads stay on the selected drive.
+* **Default output path:** removed hardcoded `D:\` template paths from the hub generators; checkpoints now save to `output/` inside the repository root.
+* **Clean templates:** cleared personal dataset paths from generated base YAML templates.
+>
+
+
+
 
 # OrakulTransformerOptimizer (14.12.2026)
 

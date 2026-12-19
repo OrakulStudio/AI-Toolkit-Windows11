@@ -106,7 +106,7 @@ def _build_template_yaml(
             "process": [
                 {
                     "type": "diffusion_trainer",
-                    "training_folder": r"D:\AI_Models\ai-toolkit\output",
+                    "training_folder": "output",
                     "device": "cuda",
                     "trigger_word": name,
                     "performance_log_every": 10,
@@ -129,7 +129,7 @@ def _build_template_yaml(
                     },
                     "datasets": [
                         {
-                            "folder_path": r"D:\AI_Models\datasets\zavadskydarius",
+                            "folder_path": "folder_path",
                             "mask_path": None,
                             "mask_min_value": 0.1,
                             "default_caption": "",

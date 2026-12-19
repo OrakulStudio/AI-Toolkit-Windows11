@@ -5,7 +5,7 @@ import sys
 from typing import Union, OrderedDict
 from dotenv import load_dotenv
 # Load the .env file if it exists
-load_dotenv()
+load_dotenv(override=True)
 
 import subprocess
 

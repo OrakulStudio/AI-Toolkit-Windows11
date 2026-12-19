@@ -406,6 +406,7 @@ class OrakulShell(tk.Tk):
             try:
                 self.proc.stdin.write((cmd + "\n").encode("utf-8"))
                 self.proc.stdin.flush()
+                self.append_text(f"{cmd}\n")
             except Exception:
                 pass
 
