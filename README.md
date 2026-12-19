@@ -26,9 +26,7 @@
 >| :--- | :--- | :--- |
 >|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview3.png) |
 >
->## AI-Toolkit for Windows 11 (Orakul Studio Edition)
->
->Simple one-click installation and model training powered by the custom **`OrakulStudio.exe`** launcher, a graphical interface (GUI), and the automated **`install.bat`** installer.
+>## Simple one-click installation and model training powered by the custom **`OrakulStudio.exe`** launcher, a graphical interface (GUI), and the automated **`install.bat`** installer.
 >
 >### What's New
 >* **Custom Launcher (`OrakulStudio.exe`)** - no need to open a terminal or type commands manually.
@@ -58,7 +56,7 @@
 >
 >4. **Choose your model cache folder**
 >   At step **`[4/5]`**, enter (or paste) the full path to a folder on a drive with plenty of free space and press **Enter**.  
->   *(Example: `E:\AI_Cache` — if the folder does not exist yet, the installer will create it automatically.)*
+>   *(Example: `E:\AI_Cache` - if the folder does not exist yet, the installer will create it automatically.)*
 >
 >5. **Finish setup**
 >   Wait for the CUDA check at step **`[5/5]`**. Once you see **`[+] Setup completed!`**, press any key to close the window.
