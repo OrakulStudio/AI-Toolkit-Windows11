@@ -579,7 +579,7 @@ def quick_wizard(state: dict):
         cur_name = Path(state["meta_controller_path"]).name or "orakul_meta_v1.safetensors"
         default_brain = f"viking_train/brains/{state['arch']}/{cur_name}"
         raw_mc = Prompt.ask(
-            f"    Путь к стратегии мозга [{state['arch']}]",
+            f"    Стратегия мозга [{state['arch']}] - жми Enter",
             default=default_brain,
         ).strip()
         if raw_mc:
