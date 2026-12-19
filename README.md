@@ -70,9 +70,9 @@
 >3. Click **Start Training** (**«СТАРТ ОБУЧЕНИЯ»**).
 >
 >### Fixes & Stability
-* **Cache override (`HF_HOME`):** `.env` now overrides existing Windows environment variables so downloads stay on the selected drive.
-* **Default output path:** removed hardcoded `D:\` template paths from the hub generators; checkpoints now save to `output/` inside the repository root.
-* **Clean templates:** cleared personal dataset paths from generated base YAML templates.
+>* **Cache override (`HF_HOME`):** `.env` now overrides existing Windows environment variables so downloads stay on the selected drive.
+>* **Default output path:** removed hardcoded `D:\` template paths from the hub generators; checkpoints now save to `output/` inside the repository root.
+>* **Clean templates:** cleared personal dataset paths from generated base YAML templates.
 >
 
 
