@@ -18,7 +18,7 @@
 
 
 > [!IMPORTANT]
-> #**UPDATE v3.0 (18.12.2026) - `OrakulStudio.exe` GUI Launcher!**  
+>## UPDATE v3.0 (18.12.2026) - `OrakulStudio.exe` GUI Launcher!  
 > No more black console windows. Launch **`OrakulStudio.exe`** directly from the project root for a clean desktop interface with instant **RU / EN** switching, full ANSI color output, smooth `tqdm` progress bars, and a built-in **Monitor (Logs)** button that auto-detects the latest `log_*.txt` file.  
 > *(Больше никаких чёрных консолей: запускайте **`OrakulStudio.exe`** из корня проекта - внутри переключение **RU / EN**, цветной терминал и кнопка **Монитор (Логи)** с автоподхватом свежего лога.)*
 >
