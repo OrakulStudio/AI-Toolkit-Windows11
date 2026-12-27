@@ -111,7 +111,7 @@ class OrakulShell(tk.Tk):
         y = (sh - h) // 2
         self.geometry(f"{w}x{h}+{x}+{y}")
 
-        self.configure(bg="#121418")
+        self.configure(bg="#2d445c")
         self.proc = None
         self.monitor_proc = None
         self.lang = "en"  # язык по умолчанию: "en" или "ru"
@@ -120,19 +120,19 @@ class OrakulShell(tk.Tk):
         self.cur_tag = None
 
         # Левая часть — терминал
-        left = tk.Frame(self, bg="#0b0d10")
+        left = tk.Frame(self, bg="#47515c")
         left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(8, 4), pady=8)
 
         self.term = scrolledtext.ScrolledText(
             left,
-            bg="#0b0d10",
+            bg="#464c58",
             fg="#d7e0ea",
-            insertbackground="#ffffff",
+            insertbackground="#4c5c70",
             font=("Consolas", 10),
             wrap=tk.NONE,
             borderwidth=0,
             padx=10,
-            pady=8,
+            pady=5,
         )
         self.term.pack(fill=tk.BOTH, expand=True)
 
@@ -141,15 +141,15 @@ class OrakulShell(tk.Tk):
             self.term.tag_configure(f"ansi_{code}", foreground=color)
 
         # Строка ручного ввода
-        inp_frame = tk.Frame(left, bg="#121418")
+        inp_frame = tk.Frame(left, bg="#9e9e9e")
         inp_frame.pack(fill=tk.X, pady=(6, 0))
         self.entry = tk.Entry(
             inp_frame,
-            bg="#181b21",
+            bg="#616b75",
             fg="#ffffff",
-            insertbackground="#ffffff",
+            insertbackground="#9e9e9e",
             font=("Consolas", 10),
-            relief=tk.FLAT,
+            relief=tk.RIDGE,
         )
         self.entry.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=6)
         self.entry.bind("<Return>", lambda e: self.send_input())
@@ -157,17 +157,17 @@ class OrakulShell(tk.Tk):
             inp_frame,
             text=LANG_CONFIG[self.lang]["send"],
             width=10,
-            bg="#26303d",
+            bg="#25476a",
             fg="#ffffff",
             activebackground="#354457",
-            activeforeground="#ffffff",
-            relief=tk.FLAT,
+            activeforeground="#9e9e9e",
+            relief=tk.RIDGE,
             command=self.send_input,
         )
         self.send_btn.pack(side=tk.RIGHT, padx=(6, 0))
 
-        # Правая колонка — переключатель языка и кнопки
-        right = tk.Frame(self, bg="#121418", width=340)
+       # Правая колонка — переключатель языка и кнопки
+        right = tk.Frame(self, bg="#464c58", width=340)
         right.pack(side=tk.RIGHT, fill=tk.Y, padx=(4, 8), pady=8)
         right.pack_propagate(False)
 
@@ -191,22 +191,63 @@ class OrakulShell(tk.Tk):
             b.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
             self.lang_btns[code] = b
 
+        class SlantedButton(tk.Canvas):
+            def __init__(self, parent, text, command=None, bg_parent="#464c58",
+                         bg_fill="#696c72", fg="#ffffff", height=38, cut=10,
+                         font=("Segoe UI", 10, "normal")):
+                super().__init__(parent, height=height, bg=bg_parent,
+                                 highlightthickness=0, bd=0, cursor="hand2")
+                self.text = text
+                self.command = command
+                self.bg_fill = bg_fill
+                self.fg = fg
+                self.cut = cut
+                self.font = font
+                self.is_active = False
+
+                self.bind("<Configure>", self._draw)
+                self.bind("<Button-1>", lambda e: self.command() if self.command else None)
+
+            def _draw(self, event=None):
+                self.delete("all")
+                w = max(self.winfo_width(), 40)
+                h = max(self.winfo_height(), 24)
+                c = min(self.cut, h // 2)
+                pts = [c, 1, w - 1, 1, w - c - 1, h - 1, 1, h - 1]
+                fill = "#1a5c38" if self.is_active else self.bg_fill
+                self.create_polygon(pts, fill=fill, outline="#353b45", width=1)
+                self.create_text(c + 12, h // 2, text=self.text, anchor="w",
+                                 fill=self.fg, font=self.font)
+
+            def configure(self, **kwargs):
+                if "text" in kwargs:
+                    self.text = kwargs.pop("text")
+                if "bg" in kwargs:
+                    color = kwargs.pop("bg")
+                    self.is_active = (color == "#1a5c38")
+                    if not self.is_active:
+                        self.bg_fill = color
+                if "font" in kwargs:
+                    self.font = kwargs.pop("font")
+                if kwargs:
+                    super().configure(**kwargs)
+                self._draw()
+
+            config = configure
+
         # Основные кнопки действий
         for text, cmd in LANG_CONFIG[self.lang]["buttons"]:
-            btn = tk.Button(
+            btn = SlantedButton(
                 right,
                 text=text,
-                bg="#1f242c",
+                bg_parent="#464c58",
+                bg_fill="#696c72",
                 fg="#ffffff",
-                activebackground="#2f3846",
-                activeforeground="#ffffff",
-                relief=tk.FLAT,
-                anchor="w",
-                padx=14,
-                pady=8,
+                height=38,
+                cut=10,
                 font=("Segoe UI", 10, "normal"),
             )
-            btn.configure(command=lambda c=cmd, b=btn: self.on_button_click(c, b))
+            btn.command = lambda c=cmd, b=btn: self.on_button_click(c, b)
             btn.pack(fill=tk.X, pady=3)
             self.btn_widgets.append(btn)
 

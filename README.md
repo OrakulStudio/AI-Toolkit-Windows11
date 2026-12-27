@@ -22,9 +22,9 @@
 > No more black console windows. Launch **`OrakulStudio.exe`** directly from the project root for a clean desktop interface with instant **RU / EN** switching, full ANSI color output, smooth `tqdm` progress bars, and a built-in **Monitor (Logs)** button that auto-detects the latest `log_*.txt` file.  
 > *(Больше никаких чёрных консолей: запускайте **`OrakulStudio.exe`** из корня проекта - внутри переключение **RU / EN**, цветной терминал и кнопка **Монитор (Логи)** с автоподхватом свежего лога.)*
 >
->|🇬🇧 Main Menu (EN)|🇷🇺 Main Menu (RU)|Training + Live Monitor| 
+>|🇬🇧 Main Menu new interface (EN)|🇷🇺 Main Menu new interface(RU)| old interface Training + Live Monitor| 
 >| :--- | :--- | :--- |
->|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview2.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview3.png) |
+>|![1](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/new%20interface1.png) | ![2](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/new%20interface3.png) | ![3](https://github.com/OrakulStudio/ai-toolkit-Ostris-bonememory/blob/main/logs/OrakulStudio%20v3.0%20-%20Interface%20Preview/InterfacePreview3.png) |
 >
 >## Simple one-click installation and model training powered by the custom **`OrakulStudio.exe`** launcher, a graphical interface (GUI), and the automated **`install.bat`** installer.
 >
